@@ -1,5 +1,5 @@
 {
-  "name": "OptiVol AI – NIFTY Options Pricing",
+  "name": "OptiVol AI - NIFTY Options Pricing",
   "short_name": "OptiVol AI",
   "description": "NIFTY 50 Options Mispricing Framework using ML Volatility Forecasting and Heston Stochastic Volatility",
   "start_url": "./",
@@ -9,15 +9,15 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='url(%23g)'/><path d='M40 130 L70 90 L96 110 L120 70 L152 130' stroke='white' stroke-width='9' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='120' cy='70' r='10' fill='white'/><defs><linearGradient id='g' x1='0' y1='0' x2='192' y2='192'><stop offset='0%25' stop-color='%2300d4ff'/><stop offset='100%25' stop-color='%23a855f7'/></linearGradient></defs></svg>",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='url(%23g)'/><path d='M100 360 L185 240 L256 295 L320 185 L412 360' stroke='white' stroke-width='22' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='320' cy='185' r='24' fill='white'/><defs><linearGradient id='g' x1='0' y1='0' x2='512' y2='512'><stop offset='0%25' stop-color='%2300d4ff'/><stop offset='100%25' stop-color='%23a855f7'/></linearGradient></defs></svg>",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
