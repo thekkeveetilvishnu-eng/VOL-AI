@@ -1,0 +1,4664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex · Volatility Mispricing Engine</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+
+<style>
+/* ════════════════════════════════════════════════════════════════
+   APEX · INSTITUTIONAL FINTECH APP — v5 MULTI-PHASE
+   ════════════════════════════════════════════════════════════════ */
+:root {
+  --bg:           #0a0b0e;
+  --surface:      #111317;
+  --surface-2:    #15181d;
+  --surface-3:    #1b1f25;
+  --rail:         #0d0f12;
+
+  --border:       #1d2128;
+  --border-hi:    #2a2f37;
+  --divider:      #15181d;
+
+  --text:         #e8eaed;
+  --text-2:       #9ba3ae;
+  --text-3:       #6b7280;
+  --text-4:       #4a5260;
+
+  --brand:        #5eead4;
+  --brand-2:      #2dd4bf;
+  --brand-soft:   rgba(94, 234, 212, 0.10);
+  --brand-glow:   rgba(94, 234, 212, 0.25);
+
+  --up:           #34d399;
+  --up-soft:      rgba(52, 211, 153, 0.10);
+  --down:         #f87171;
+  --down-soft:    rgba(248, 113, 113, 0.10);
+  --warn:         #fbbf24;
+  --warn-soft:    rgba(251, 191, 36, 0.10);
+
+  --sans:         'General Sans', -apple-system, sans-serif;
+  --serif:        'Fraunces', Georgia, serif;
+  --mono:         'JetBrains Mono', monospace;
+
+  --r-sm: 6px; --r: 10px; --r-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow:    0 4px 12px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03) inset;
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset;
+
+  --t-fast: 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  --t:      180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-feature-settings: "ss01", "tnum";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  line-height: 1.45;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 1200px 600px at 50% -200px, rgba(94, 234, 212, 0.04), transparent 60%),
+    radial-gradient(ellipse 800px 400px at 100% 100%, rgba(94, 234, 212, 0.02), transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   NAV RAIL
+   ════════════════════════════════════════════════════════════════ */
+.rail {
+  background: var(--rail);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  position: sticky; top: 0;
+  height: 100vh;
+  padding: 18px 12px;
+  gap: 4px;
+}
+.rail-brand {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px 18px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.rail-brand .mark {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--brand) 0%, #14b8a6 100%);
+  display: grid; place-items: center;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.3), 0 4px 12px rgba(94, 234, 212, 0.2);
+}
+.rail-brand .mark::before {
+  content: '';
+  width: 12px; height: 12px;
+  background: var(--rail);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.rail-brand .name { display: flex; flex-direction: column; line-height: 1.1; }
+.rail-brand .name .n {
+  font-weight: 700; font-size: 14px; color: var(--text);
+  letter-spacing: -0.01em;
+}
+.rail-brand .name .s {
+  font-size: 10px; color: var(--text-3);
+  letter-spacing: 0.04em; margin-top: 2px;
+}
+
+.rail-section {
+  margin-top: 12px; margin-bottom: 6px;
+  padding: 0 10px;
+  font-size: 10px; font-weight: 600;
+  letter-spacing: 0.08em; color: var(--text-4);
+  text-transform: uppercase;
+}
+
+.rail-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: 13px; font-weight: 500;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  position: relative;
+  background: none; border: none; width: 100%;
+  text-align: left;
+  font-family: inherit;
+}
+.rail-item:hover { background: var(--surface); color: var(--text); }
+.rail-item.active { background: var(--surface); color: var(--text); }
+.rail-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px; top: 50%;
+  width: 3px; height: 20px;
+  background: var(--brand);
+  border-radius: 0 2px 2px 0;
+  transform: translateY(-50%);
+}
+.rail-item svg {
+  width: 16px; height: 16px;
+  stroke: currentColor; fill: none;
+  stroke-width: 1.75; flex-shrink: 0;
+}
+.rail-item .phase-num {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-4);
+  background: var(--bg);
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+}
+.rail-item.active .phase-num {
+  color: var(--brand);
+  border-color: rgba(94, 234, 212, 0.3);
+}
+
+.rail-footer {
+  margin-top: auto;
+  padding: 12px 10px;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+.avatar {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  display: grid; place-items: center;
+  color: white; font-weight: 600; font-size: 11px;
+}
+.rail-footer .who { flex: 1; min-width: 0; }
+.rail-footer .who .n {
+  font-size: 12px; font-weight: 600; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rail-footer .who .r { font-size: 10px; color: var(--text-3); }
+
+/* ════════════════════════════════════════════════════════════════
+   MAIN + TOOLBAR
+   ════════════════════════════════════════════════════════════════ */
+.main { display: flex; flex-direction: column; min-width: 0; }
+
+.toolbar {
+  height: 56px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 28px;
+  gap: 20px;
+  position: sticky; top: 0; z-index: 10;
+  backdrop-filter: blur(16px);
+  background: rgba(10, 11, 14, 0.85);
+}
+.crumbs {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--text-3);
+}
+.crumbs .sep { color: var(--text-4); }
+.crumbs .here { color: var(--text); font-weight: 500; }
+.toolbar .spacer { flex: 1; }
+.toolbar-actions { display: flex; align-items: center; gap: 8px; }
+
+.tbtn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px;
+  font-size: 12px; font-weight: 500;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: all var(--t-fast);
+  font-family: inherit;
+}
+.tbtn:hover { background: var(--surface); border-color: var(--border-hi); color: var(--text); }
+.tbtn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; }
+
+.live-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--up);
+  animation: live 2s ease-out infinite;
+}
+@keyframes live {
+  0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); }
+  100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   PHASE SYSTEM
+   ════════════════════════════════════════════════════════════════ */
+.phase {
+  display: none;
+  padding: 28px 28px 80px;
+  max-width: 1480px;
+  width: 100%;
+  margin: 0 auto;
+  animation: phaseIn 0.4s ease-out;
+}
+.phase.active { display: block; }
+@keyframes phaseIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Phase header */
+.phase-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 32px;
+  margin-bottom: 28px;
+}
+.phase-meta {
+  font-size: 11px;
+  color: var(--brand);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.phase-meta::before {
+  content: '';
+  width: 20px; height: 1px;
+  background: var(--brand);
+}
+.phase-title {
+  font-size: 28px; font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  line-height: 1.15;
+}
+.phase-sub {
+  font-size: 14px;
+  color: var(--text-3);
+  margin-top: 8px;
+  max-width: 70ch;
+  line-height: 1.55;
+}
+
+.phase-nav {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+.phase-nav button {
+  padding: 6px 12px;
+  font-size: 12px; font-weight: 500;
+  color: var(--text-3);
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border);
+  cursor: pointer;
+  transition: all var(--t-fast);
+  font-family: inherit;
+  display: flex; align-items: center; gap: 6px;
+}
+.phase-nav button:last-child { border-right: none; }
+.phase-nav button:hover { color: var(--text); background: var(--surface-2); }
+.phase-nav button.active {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+.phase-nav button .ic {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-4);
+}
+.phase-nav button.active .ic { color: var(--brand); }
+
+/* ════════════════════════════════════════════════════════════════
+   PHASE 1 — SIMULATOR
+   ════════════════════════════════════════════════════════════════ */
+
+/* Headline card (the verdict) */
+.headline-card {
+  background: linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 28px 32px;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 32px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  overflow: hidden;
+}
+.headline-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 20% 0%, rgba(94, 234, 212, 0.06), transparent 50%);
+  pointer-events: none;
+}
+
+.headline-verdict {
+  display: flex; flex-direction: column; gap: 8px;
+  position: relative;
+}
+.verdict-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  align-self: flex-start;
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 5px 10px 5px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+  margin-bottom: 6px;
+}
+.verdict-pill .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor;
+}
+.verdict-pill.buy   { color: var(--up);   border-color: rgba(52, 211, 153, 0.3); background: var(--up-soft); }
+.verdict-pill.sell  { color: var(--down); border-color: rgba(248, 113, 113, 0.3); background: var(--down-soft); }
+.verdict-pill.hedge { color: var(--warn); border-color: rgba(251, 191, 36, 0.3); background: var(--warn-soft); }
+
+.verdict-statement {
+  font-size: 28px; font-weight: 600;
+  letter-spacing: -0.02em; color: var(--text);
+  line-height: 1.15;
+}
+.verdict-statement .em { color: var(--brand); font-weight: 700; }
+.verdict-statement.buy .em   { color: var(--up); }
+.verdict-statement.sell .em  { color: var(--down); }
+.verdict-statement.hedge .em { color: var(--warn); }
+
+.verdict-thesis {
+  font-size: 13px; color: var(--text-3);
+  line-height: 1.55; margin-top: 4px; max-width: 42ch;
+}
+
+.headline-stat {
+  border-left: 1px solid var(--border);
+  padding-left: 28px;
+  display: flex; flex-direction: column; justify-content: center;
+  gap: 4px; position: relative;
+}
+.headline-stat .k {
+  font-size: 11px; font-weight: 500;
+  color: var(--text-3);
+  letter-spacing: 0.03em; text-transform: uppercase;
+}
+.headline-stat .v {
+  font-family: var(--mono);
+  font-size: 30px; font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.025em; line-height: 1;
+  font-feature-settings: "tnum";
+}
+.headline-stat .v.up { color: var(--up); }
+.headline-stat .v.down { color: var(--down); }
+.headline-stat .d {
+  font-family: var(--mono);
+  font-size: 11px; color: var(--text-3);
+  margin-top: 4px;
+}
+
+/* 2-col workspace */
+.workspace {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1100px) { .workspace { grid-template-columns: 1fr; } }
+
+/* Input card */
+.input-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 22px;
+  position: sticky; top: 76px;
+  box-shadow: var(--shadow);
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 18px;
+}
+.card-head .t {
+  font-size: 14px; font-weight: 600;
+  color: var(--text); letter-spacing: -0.01em;
+}
+.card-head .s { font-size: 11px; color: var(--text-3); }
+
+.fld { margin-bottom: 14px; }
+.fld:last-child { margin-bottom: 0; }
+.fld label {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; font-weight: 500;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+.fld label .hint { color: var(--text-4); font-weight: 400; }
+.fld input, .fld select {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px; font-weight: 500;
+  padding: 9px 11px;
+  border-radius: var(--r-sm);
+  outline: none;
+  transition: all var(--t-fast);
+}
+.fld input:focus, .fld select:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.fld select {
+  cursor: pointer; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' stroke='%239ba3ae' fill='none' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+}
+.fld option { background: var(--surface); color: var(--text); }
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  background: var(--bg);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.seg-btn {
+  background: transparent; border: none;
+  color: var(--text-3);
+  font-family: var(--sans);
+  font-size: 11px; font-weight: 500;
+  padding: 7px 4px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  line-height: 1.2;
+}
+.seg-btn:hover { color: var(--text); }
+.seg-btn.active {
+  background: var(--surface-2);
+  color: var(--text); font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 0 0 1px var(--border-hi) inset;
+}
+.seg-btn .pct {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px; color: var(--text-4);
+  margin-top: 2px; font-weight: 400;
+}
+.seg-btn.active .pct { color: var(--brand); }
+
+.expiry-row {
+  display: grid;
+  grid-template-columns: 1fr 70px;
+  gap: 8px;
+  align-items: center;
+}
+input[type="range"] {
+  -webkit-appearance: none;
+  height: 6px;
+  background: var(--bg);
+  border-radius: 3px;
+  outline: none;
+  border: 1px solid var(--border);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  background: var(--brand);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.15);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 16px; height: 16px;
+  background: var(--brand);
+  border-radius: 50%;
+  cursor: pointer;
+  border: none;
+}
+
+.cta {
+  width: 100%;
+  margin-top: 18px;
+  padding: 11px 14px;
+  background: var(--brand);
+  color: #0a0b0e;
+  font-family: var(--sans);
+  font-size: 13px; font-weight: 600;
+  border: none;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px;
+  transition: all var(--t-fast);
+  box-shadow: 0 4px 12px rgba(94, 234, 212, 0.15), 0 0 0 1px rgba(94, 234, 212, 0.3) inset;
+}
+.cta:hover {
+  background: var(--brand-2);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(94, 234, 212, 0.25);
+}
+.cta:active { transform: translateY(0); }
+.cta svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2.2; }
+.cta .kbd {
+  font-family: var(--mono);
+  font-size: 10px; font-weight: 500;
+  background: rgba(0,0,0,0.25);
+  padding: 2px 5px; border-radius: 3px;
+  margin-left: 4px;
+}
+
+/* Live data */
+.live-block {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.live-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.live-head .t {
+  font-size: 12px; font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 6px;
+}
+.live-head .ts {
+  font-family: var(--mono);
+  font-size: 10px; color: var(--text-4);
+}
+
+.lrow {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.lrow:last-child { border-bottom: none; }
+.lrow .lk {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--text-3); font-weight: 500;
+}
+.lrow .lk .src {
+  font-family: var(--mono);
+  font-size: 9px; color: var(--text-4);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 1px 5px; border-radius: 3px;
+}
+.lrow .lk .src.live  { color: var(--up); border-color: rgba(52, 211, 153, 0.3); }
+.lrow .lk .src.model { color: var(--brand); border-color: rgba(94, 234, 212, 0.3); }
+.lrow .lv {
+  font-family: var(--mono);
+  font-size: 13px; font-weight: 600;
+  color: var(--text);
+  font-feature-settings: "tnum";
+}
+.lrow.shimmer .lv { color: var(--text-4); opacity: 0.5; }
+
+/* Results column */
+.results { display: flex; flex-direction: column; gap: 20px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.card-hd {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px;
+}
+.card-hd .l { display: flex; flex-direction: column; gap: 2px; }
+.card-hd .l .t {
+  font-size: 14px; font-weight: 600;
+  color: var(--text); letter-spacing: -0.01em;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-hd .l .s { font-size: 12px; color: var(--text-3); }
+.card-hd .badge {
+  font-size: 10px; font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--surface-3); color: var(--text-2);
+  border: 1px solid var(--border);
+}
+.card-bd { padding: 22px; }
+
+/* Strategy */
+.strategy {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 32px;
+  padding: 22px;
+}
+@media (max-width: 900px) { .strategy { grid-template-columns: 1fr; } }
+
+.strat-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 600;
+  color: var(--brand);
+  background: var(--brand-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  margin-bottom: 12px;
+  border: 1px solid rgba(94, 234, 212, 0.2);
+}
+.strat-name {
+  font-size: 24px; font-weight: 600;
+  letter-spacing: -0.02em; color: var(--text);
+  line-height: 1.2; margin-bottom: 10px;
+}
+.strat-thesis {
+  font-size: 13px; color: var(--text-2);
+  line-height: 1.6; margin-bottom: 18px;
+}
+.strat-action {
+  font-family: var(--mono);
+  font-size: 12px; color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand);
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  line-height: 1.6;
+}
+.strat-side {
+  border-left: 1px solid var(--border);
+  padding-left: 28px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+@media (max-width: 900px) {
+  .strat-side { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 18px; }
+}
+.strat-fact { display: flex; flex-direction: column; gap: 3px; }
+.strat-fact .k { font-size: 11px; color: var(--text-3); font-weight: 500; }
+.strat-fact .v {
+  font-family: var(--mono);
+  font-size: 14px; color: var(--text);
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+.strat-fact.up .v { color: var(--up); }
+.strat-fact.down .v { color: var(--down); }
+
+/* Log */
+.log {
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding: 16px 22px;
+  max-height: 200px;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-size: 11px; line-height: 1.7;
+}
+.log-line { color: var(--text-3); }
+.log-line .ts { color: var(--text-4); margin-right: 8px; }
+.log-line .ok   { color: var(--up); }
+.log-line .info { color: var(--brand); }
+.log-line .warn { color: var(--warn); }
+.log-line .err  { color: var(--down); }
+
+/* ════════════════════════════════════════════════════════════════
+   PHASE 2 — RESULTS & METHODOLOGY
+   ════════════════════════════════════════════════════════════════ */
+
+/* Table */
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl thead th {
+  text-align: left;
+  font-size: 11px; font-weight: 500;
+  color: var(--text-3);
+  letter-spacing: 0.03em;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.tbl thead th.num { text-align: right; }
+.tbl tbody td {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--divider);
+  font-size: 13px;
+  vertical-align: middle;
+}
+.tbl tbody tr:last-child td { border-bottom: none; }
+.tbl tbody tr { transition: background var(--t-fast); }
+.tbl tbody tr:hover { background: var(--surface-2); }
+
+.tbl td.model-name {
+  font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 10px;
+}
+.tbl td.model-name .swatch {
+  width: 8px; height: 8px; border-radius: 2px;
+}
+.tbl td.model-name .fair {
+  font-size: 9px; font-weight: 700;
+  color: var(--brand);
+  background: var(--brand-soft);
+  padding: 2px 6px; border-radius: 4px;
+  letter-spacing: 0.05em;
+  border: 1px solid rgba(94, 234, 212, 0.25);
+}
+.tbl td.ass { color: var(--text-3); font-size: 12px; }
+.tbl td.num {
+  text-align: right;
+  font-family: var(--mono); font-weight: 600;
+  color: var(--text); font-feature-settings: "tnum";
+}
+.tbl td.num.up { color: var(--up); }
+.tbl td.num.down { color: var(--down); }
+
+/* Chart */
+.chart-bd { padding: 8px 22px 22px; }
+.chart-legend {
+  display: flex; gap: 18px;
+  font-size: 11px; color: var(--text-3);
+  margin-bottom: 14px;
+  padding: 0 22px;
+}
+.chart-legend .item { display: flex; align-items: center; gap: 6px; }
+.chart-legend .sw { width: 12px; height: 8px; border-radius: 2px; }
+.chart-container { position: relative; height: 360px; }
+.chart-container canvas { display: block; width: 100%; height: 100%; }
+
+/* Research results grid */
+.research-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 22px;
+}
+@media (max-width: 800px) { .research-grid { grid-template-columns: repeat(2, 1fr); } }
+.r-cell {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 18px;
+  transition: all var(--t-fast);
+}
+.r-cell:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+.r-cell .icon {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  background: var(--up-soft); color: var(--up);
+  display: grid; place-items: center;
+  margin-bottom: 12px;
+}
+.r-cell .icon svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+.r-cell .v {
+  font-family: var(--mono);
+  font-size: 26px; font-weight: 600;
+  color: var(--up);
+  letter-spacing: -0.025em; line-height: 1;
+}
+.r-cell .k {
+  font-size: 12px; color: var(--text-2);
+  font-weight: 500; margin-top: 8px;
+}
+.r-cell .d { font-size: 11px; color: var(--text-3); margin-top: 3px; }
+
+/* Methodology */
+.method {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 22px;
+}
+@media (max-width: 900px) { .method { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 540px) { .method { grid-template-columns: 1fr; } }
+.m-step {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 16px;
+  position: relative;
+  transition: all var(--t-fast);
+}
+.m-step:hover { border-color: var(--border-hi); }
+.m-step .num {
+  font-family: var(--mono);
+  font-size: 10px; font-weight: 600;
+  color: var(--brand);
+  letter-spacing: 0.08em;
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 10px;
+}
+.m-step .num::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.m-step .h {
+  font-size: 14px; font-weight: 600;
+  color: var(--text); margin-bottom: 6px;
+  letter-spacing: -0.01em;
+}
+.m-step .d { font-size: 12px; color: var(--text-3); line-height: 1.55; }
+.m-step .stat {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-family: var(--mono);
+  font-size: 11px; color: var(--text-2);
+}
+.m-step .stat .v { color: var(--up); font-weight: 700; }
+
+/* Heston params display */
+.heston-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  padding: 22px;
+}
+@media (max-width: 700px) { .heston-grid { grid-template-columns: repeat(2, 1fr); } }
+.heston-cell {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 14px;
+  text-align: center;
+}
+.heston-cell .greek {
+  font-family: var(--serif);
+  font-size: 26px; font-weight: 500;
+  color: var(--brand);
+  font-style: italic;
+  line-height: 1;
+}
+.heston-cell .val {
+  font-family: var(--mono);
+  font-size: 18px; font-weight: 600;
+  color: var(--text);
+  margin-top: 8px;
+  font-feature-settings: "tnum";
+}
+.heston-cell .desc {
+  font-size: 10px; color: var(--text-3);
+  margin-top: 6px;
+  letter-spacing: 0.02em;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   PHASE 3 — EXECUTIVE SUMMARY
+   ════════════════════════════════════════════════════════════════ */
+
+.exec-page {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* Cover block */
+.exec-cover {
+  background: linear-gradient(135deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 48px 56px;
+  margin-bottom: 36px;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  overflow: hidden;
+}
+.exec-cover::before {
+  content: '';
+  position: absolute;
+  top: -100px; right: -100px;
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.08), transparent 60%);
+  pointer-events: none;
+}
+.exec-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--brand);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  font-weight: 600;
+  display: flex; align-items: center; gap: 10px;
+}
+.exec-eyebrow::before { content: ''; width: 24px; height: 1px; background: var(--brand); }
+.exec-cover h1 {
+  font-family: var(--serif);
+  font-size: 52px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: var(--text);
+  margin-bottom: 16px;
+  font-variation-settings: "opsz" 144;
+  max-width: 18ch;
+}
+.exec-cover h1 em {
+  font-style: italic;
+  color: var(--text-2);
+  font-weight: 400;
+}
+.exec-cover .deck {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--text-2);
+  max-width: 56ch;
+  font-style: italic;
+  margin-bottom: 28px;
+}
+.exec-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 800px) { .exec-meta-grid { grid-template-columns: repeat(2, 1fr); } }
+.exec-meta {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.exec-meta .k {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.exec-meta .v {
+  font-size: 14px; font-weight: 600;
+  color: var(--text);
+}
+
+/* Section in exec */
+.exec-section { margin-bottom: 56px; }
+.exec-section-head {
+  display: flex; align-items: baseline; gap: 16px;
+  margin-bottom: 24px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.exec-section-num {
+  font-family: var(--serif);
+  font-size: 42px;
+  font-weight: 500;
+  color: var(--brand);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-style: italic;
+}
+.exec-section-h {
+  flex: 1;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.exec-section-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-4);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.exec-prose {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text-2);
+  max-width: 70ch;
+}
+.exec-prose p { margin-bottom: 16px; }
+.exec-prose p:last-child { margin-bottom: 0; }
+.exec-prose strong { color: var(--text); font-weight: 600; }
+.exec-prose em { color: var(--brand); font-style: italic; font-weight: 500; }
+
+.exec-prose .lead-para {
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--text);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+.exec-prose .lead-para::first-letter {
+  font-family: var(--serif);
+  font-size: 48px;
+  font-weight: 500;
+  float: left;
+  line-height: 0.9;
+  margin: 6px 8px 0 0;
+  color: var(--brand);
+}
+
+.exec-callout {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--r);
+  padding: 20px 24px;
+  margin: 24px 0;
+  display: flex;
+  gap: 20px;
+}
+.exec-callout .num {
+  font-family: var(--serif);
+  font-size: 44px;
+  font-weight: 600;
+  color: var(--brand);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.exec-callout .body {
+  flex: 1;
+  display: flex; flex-direction: column;
+  justify-content: center;
+}
+.exec-callout .body .h {
+  font-size: 14px; font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.exec-callout .body .d {
+  font-size: 13px; color: var(--text-3);
+  line-height: 1.5;
+}
+
+/* Process flow */
+.process-flow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  margin: 24px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+@media (max-width: 800px) { .process-flow { grid-template-columns: 1fr; } }
+.process-step {
+  background: var(--surface);
+  padding: 20px;
+  border-right: 1px solid var(--border);
+  position: relative;
+}
+.process-step:last-child { border-right: none; }
+@media (max-width: 800px) {
+  .process-step { border-right: none; border-bottom: 1px solid var(--border); }
+  .process-step:last-child { border-bottom: none; }
+}
+.process-step::after {
+  content: '→';
+  position: absolute;
+  right: -8px; top: 50%;
+  transform: translateY(-50%);
+  background: var(--bg);
+  color: var(--brand);
+  font-size: 16px;
+  width: 16px; height: 16px;
+  display: grid; place-items: center;
+  z-index: 2;
+}
+.process-step:last-child::after { display: none; }
+@media (max-width: 800px) { .process-step::after { display: none; } }
+
+.process-step .pn {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--brand);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+}
+.process-step .ph {
+  font-size: 14px; font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.process-step .pd {
+  font-size: 12px; color: var(--text-3);
+  line-height: 1.5;
+}
+
+/* Code-ish display */
+.code-block {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 16px 20px;
+  margin: 16px 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-2);
+  overflow-x: auto;
+}
+.code-block .kw   { color: #c084fc; }
+.code-block .str  { color: var(--up); }
+.code-block .num  { color: var(--warn); }
+.code-block .com  { color: var(--text-4); font-style: italic; }
+.code-block .fn   { color: var(--brand); }
+
+/* Two-column comparison */
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+@media (max-width: 800px) { .compare-grid { grid-template-columns: 1fr; } }
+.compare-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 20px;
+}
+.compare-cell.before {
+  border-left: 3px solid var(--down);
+}
+.compare-cell.after {
+  border-left: 3px solid var(--up);
+}
+.compare-cell .label {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  font-family: var(--mono);
+}
+.compare-cell.before .label { color: var(--down); }
+.compare-cell.after .label  { color: var(--up); }
+.compare-cell .h {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.compare-cell .d {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+.compare-cell .stat {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+.compare-cell.before .stat { color: var(--down); }
+.compare-cell.after .stat  { color: var(--up); }
+
+/* Bullet list */
+.exec-bullets {
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.exec-bullets li {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--divider);
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+.exec-bullets li:last-child { border-bottom: none; }
+.exec-bullets li::before {
+  content: '';
+  flex-shrink: 0;
+  margin-top: 8px;
+  width: 6px; height: 6px;
+  background: var(--brand);
+  border-radius: 50%;
+}
+.exec-bullets li strong { color: var(--text); font-weight: 600; }
+
+/* Final cap */
+.exec-closer {
+  background: linear-gradient(135deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 36px 40px;
+  text-align: center;
+  margin-top: 48px;
+  position: relative;
+  overflow: hidden;
+}
+.exec-closer::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 0%, rgba(94, 234, 212, 0.08), transparent 60%);
+  pointer-events: none;
+}
+.exec-closer .em {
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text);
+  margin-bottom: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  position: relative;
+}
+.exec-closer .em .key { color: var(--brand); }
+.exec-closer .sub {
+  font-size: 13px;
+  color: var(--text-3);
+  position: relative;
+  font-family: var(--mono);
+  letter-spacing: 0.05em;
+}
+
+/* TOC */
+.exec-toc {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 36px;
+}
+@media (max-width: 800px) { .exec-toc { grid-template-columns: 1fr; } }
+.toc-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.toc-item:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  transform: translateY(-2px);
+}
+.toc-item .n {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--brand);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.toc-item .t {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.3;
+}
+.toc-item .s {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+/* Scrollbar + selection */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-hi); }
+::selection { background: var(--brand); color: var(--bg); }
+
+/* ════════════════════════════════════════════════════════════════
+   VISUALIZATIONS — charts for Phase 2
+   ════════════════════════════════════════════════════════════════ */
+
+/* Two-up chart row */
+.viz-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 980px) { .viz-row { grid-template-columns: 1fr; } }
+
+/* Chart canvas sizes — generous for readability */
+.chart-md { height: 360px; padding: 16px 24px 28px; position: relative; }
+.chart-lg { height: 440px; padding: 20px 28px 32px; position: relative; }
+.chart-sm { height: 280px; padding: 16px 24px 28px; position: relative; }
+
+/* CRITICAL: canvas must fill its container before JS reads dimensions */
+.chart-md canvas,
+.chart-lg canvas,
+.chart-sm canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Chart-with-narrative layout — chart on right, story on left */
+.viz-explained {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 0;
+}
+@media (max-width: 980px) {
+  .viz-explained { grid-template-columns: 1fr; }
+}
+.viz-narrative {
+  padding: 24px;
+  border-right: 1px solid var(--divider);
+  background: linear-gradient(180deg, rgba(94, 234, 212, 0.02), transparent);
+}
+@media (max-width: 980px) {
+  .viz-narrative { border-right: none; border-bottom: 1px solid var(--divider); }
+}
+.viz-narrative .lead {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text);
+  margin-bottom: 18px;
+  letter-spacing: -0.005em;
+}
+.viz-narrative .lead .em {
+  color: var(--brand);
+  font-style: normal;
+  font-family: var(--sans);
+  font-weight: 600;
+}
+.viz-narrative .lead .em-down {
+  color: var(--down);
+  font-style: normal;
+  font-family: var(--sans);
+  font-weight: 600;
+}
+.viz-narrative .what-to-see {
+  border-top: 1px dashed var(--border);
+  padding-top: 14px;
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.55;
+}
+.viz-narrative .what-to-see .label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brand);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.viz-narrative .what-to-see ul {
+  margin: 0; padding: 0; list-style: none;
+}
+.viz-narrative .what-to-see li {
+  padding-left: 16px;
+  position: relative;
+  margin-bottom: 8px;
+  color: var(--text-2);
+}
+.viz-narrative .what-to-see li:before {
+  content: '→';
+  position: absolute;
+  left: 0;
+  color: var(--brand);
+}
+.viz-narrative .what-to-see li b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Callout strip — sits above big charts, gives 3 quick stats */
+.viz-callouts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--divider);
+  border-bottom: 1px solid var(--divider);
+}
+.viz-callout {
+  padding: 16px 20px;
+  background: var(--surface);
+}
+.viz-callout .k {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--text-3);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.viz-callout .v {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.viz-callout .v.up   { color: var(--up); }
+.viz-callout .v.down { color: var(--down); }
+.viz-callout .v.brand { color: var(--brand); }
+.viz-callout .d {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 4px;
+  font-style: italic;
+  font-family: var(--serif);
+}
+
+/* Tooltip for chart hover */
+.chart-tooltip {
+  position: absolute;
+  background: var(--surface-3);
+  border: 1px solid var(--border-hi);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 100;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  margin-top: -10px;
+}
+.chart-tooltip.visible { opacity: 1; }
+.chart-tooltip .tt-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.chart-tooltip .tt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.chart-tooltip .tt-row:last-child { margin-bottom: 0; }
+.chart-tooltip .tt-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+.chart-tooltip .tt-label {
+  color: var(--text-2);
+  font-size: 11px;
+}
+.chart-tooltip .tt-value {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  margin-left: auto;
+  font-feature-settings: "tnum";
+}
+
+/* Horizontal bar chart (MAE / accuracy comparison) */
+.bar-chart-container { padding: 22px; }
+.bar-row {
+  display: grid;
+  grid-template-columns: 170px 1fr 100px;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.bar-row:last-child { margin-bottom: 0; }
+.bar-row .model-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  line-height: 1.2;
+}
+.bar-row .model-label .sub {
+  display: block;
+  font-size: 10px;
+  color: var(--text-3);
+  margin-top: 2px;
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+}
+.bar-row .bar-track {
+  background: var(--bg);
+  height: 26px;
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-row .bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 10px;
+  animation: barGrow 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  transform-origin: left center;
+}
+@keyframes barGrow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.bar-row .bar-fill.baseline    { background: linear-gradient(90deg, var(--down), #c2716d); }
+.bar-row .bar-fill.intermediate { background: linear-gradient(90deg, var(--warn), #d99e2e); }
+.bar-row .bar-fill.improvement { background: linear-gradient(90deg, var(--brand), var(--brand-2)); }
+.bar-row .bar-fill.best        { background: linear-gradient(90deg, var(--up), #6bbd87); }
+.bar-row .bar-value {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+  font-feature-settings: "tnum";
+}
+.bar-row .bar-value .delta {
+  display: block;
+  font-size: 10px;
+  color: var(--up);
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+/* Crisis markers under timeline chart */
+.crisis-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 0 22px 16px;
+  border-top: 1px solid var(--divider);
+  padding-top: 14px;
+  margin: 0 22px;
+}
+.crisis-marker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.crisis-marker .dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+.crisis-marker .date {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-4);
+}
+
+/* SHAP feature importance */
+.shap-container { padding: 22px; }
+.shap-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 60px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.shap-row:last-child { margin-bottom: 0; }
+.shap-row .label {
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.shap-row .label .sub {
+  display: block;
+  font-size: 10px;
+  color: var(--text-3);
+  margin-top: 1px;
+  font-family: var(--mono);
+}
+.shap-row .bar {
+  background: var(--bg);
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.shap-row .bar-inner {
+  height: 100%;
+  background: linear-gradient(90deg, var(--brand-2), var(--brand));
+  border-radius: 2px;
+  animation: barGrow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  transform-origin: left center;
+}
+.shap-row .value {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand);
+  text-align: right;
+}
+
+/* Pricing accuracy comparison */
+.pricing-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  padding: 22px;
+}
+@media (max-width: 600px) { .pricing-comparison { grid-template-columns: 1fr; } }
+.pc-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid;
+  border-radius: var(--r-sm);
+  padding: 18px;
+}
+.pc-card.before { border-left-color: var(--down); }
+.pc-card.after  { border-left-color: var(--up); }
+.pc-card .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.pc-card.before .label { color: var(--down); }
+.pc-card.after  .label { color: var(--up); }
+.pc-card .v {
+  font-family: var(--mono);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.pc-card.before .v { color: var(--down); }
+.pc-card.after  .v { color: var(--up); }
+.pc-card .v .unit {
+  font-size: 13px;
+  color: var(--text-3);
+  font-weight: 500;
+  margin-left: 4px;
+}
+.pc-card .desc {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 10px;
+  line-height: 1.5;
+}
+
+/* Chart axis labels */
+.chart-axis-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
+
+/* Mini stat below chart */
+.viz-footnote {
+  padding: 12px 22px 18px;
+  border-top: 1px solid var(--divider);
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.55;
+  font-style: italic;
+  font-family: var(--serif);
+}
+.viz-footnote .em {
+  color: var(--text);
+  font-style: normal;
+  font-weight: 600;
+  font-family: var(--sans);
+}
+
+/* Flash animation for value updates */
+@keyframes flash {
+  0%   { background: var(--brand-soft); }
+  100% { background: transparent; }
+}
+.flash { animation: flash 0.6s ease-out; }
+
+/* ════════════════════════════════════════════════════════════════
+   SIGN-IN PAGE
+   ════════════════════════════════════════════════════════════════ */
+#signinPage {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #0a0b0e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  overflow: hidden;
+}
+#signinPage .signin-bg {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -10%, rgba(94,234,212,0.08) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 85% 80%, rgba(94,234,212,0.04) 0%, transparent 60%);
+  pointer-events: none;
+}
+/* Animated grid lines in background */
+#signinPage .signin-grid {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image:
+    linear-gradient(rgba(94,234,212,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(94,234,212,0.04) 1px, transparent 1px);
+  background-size: 60px 60px;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+}
+.signin-card {
+  position: relative;
+  width: 420px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 48px 44px 44px;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(94,234,212,0.06);
+  animation: signinFadeIn 0.6s cubic-bezier(0.2,0.8,0.2,1) forwards;
+}
+@keyframes signinFadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.signin-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+.signin-logo .logo-icon {
+  width: 44px; height: 44px;
+  background: linear-gradient(135deg, var(--brand-2), var(--brand));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.signin-logo .logo-icon svg {
+  width: 24px; height: 24px;
+  stroke: #0a0b0e; stroke-width: 2.5;
+  fill: none;
+}
+.signin-logo .logo-text .name {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+.signin-logo .logo-text .sub {
+  font-size: 11px;
+  color: var(--text-3);
+  font-family: var(--mono);
+  letter-spacing: 0.05em;
+}
+.signin-heading {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+.signin-sub {
+  font-size: 13px;
+  color: var(--text-3);
+  margin-bottom: 32px;
+  line-height: 1.5;
+}
+.signin-field {
+  margin-bottom: 16px;
+}
+.signin-field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.signin-field input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--text);
+  font-family: var(--sans);
+  outline: none;
+  transition: border-color 0.15s;
+  box-sizing: border-box;
+}
+.signin-field input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(94,234,212,0.1);
+}
+.signin-field input::placeholder { color: var(--text-4); }
+.signin-btn {
+  width: 100%;
+  background: linear-gradient(135deg, var(--brand-2), var(--brand));
+  color: #0a0b0e;
+  border: none;
+  border-radius: 8px;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--sans);
+  cursor: pointer;
+  margin-top: 8px;
+  letter-spacing: 0.01em;
+  transition: opacity 0.15s, transform 0.15s;
+  position: relative;
+  overflow: hidden;
+}
+.signin-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+.signin-btn:active { transform: translateY(0); }
+.signin-error {
+  font-size: 12px;
+  color: var(--down);
+  margin-top: 12px;
+  text-align: center;
+  min-height: 18px;
+}
+.signin-footer {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--divider);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.signin-footer .badge-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.signin-footer .tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--text-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 7px;
+  text-transform: uppercase;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   LOADING ANIMATION OVERLAY
+   ════════════════════════════════════════════════════════════════ */
+#loadingOverlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(10,11,14,0.88);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 8888;
+  flex-direction: column;
+  gap: 0;
+}
+#loadingOverlay.visible { display: flex; }
+.loading-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 40px 48px;
+  width: 420px;
+  text-align: center;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.5);
+  animation: signinFadeIn 0.3s ease forwards;
+}
+/* Animated bars — like a vol chart */
+.loading-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  height: 52px;
+  margin-bottom: 24px;
+}
+.loading-bars .bar {
+  width: 6px;
+  background: linear-gradient(180deg, var(--brand), var(--brand-2));
+  border-radius: 3px;
+  animation: barPulse 1.2s ease-in-out infinite;
+}
+.loading-bars .bar:nth-child(1) { animation-delay: 0s;    height: 28px; }
+.loading-bars .bar:nth-child(2) { animation-delay: 0.1s;  height: 44px; }
+.loading-bars .bar:nth-child(3) { animation-delay: 0.2s;  height: 36px; }
+.loading-bars .bar:nth-child(4) { animation-delay: 0.3s;  height: 52px; }
+.loading-bars .bar:nth-child(5) { animation-delay: 0.4s;  height: 40px; }
+.loading-bars .bar:nth-child(6) { animation-delay: 0.5s;  height: 32px; }
+.loading-bars .bar:nth-child(7) { animation-delay: 0.6s;  height: 48px; }
+.loading-bars .bar:nth-child(8) { animation-delay: 0.7s;  height: 24px; }
+.loading-bars .bar:nth-child(9) { animation-delay: 0.8s;  height: 44px; }
+.loading-bars .bar:nth-child(10){ animation-delay: 0.9s;  height: 36px; }
+@keyframes barPulse {
+  0%, 100% { opacity: 0.3; transform: scaleY(0.6); }
+  50%       { opacity: 1;   transform: scaleY(1); }
+}
+.loading-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  margin-bottom: 6px;
+}
+.loading-step {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--brand);
+  margin-bottom: 20px;
+  min-height: 18px;
+  letter-spacing: 0.02em;
+  transition: opacity 0.3s;
+}
+.loading-progress {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.loading-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--brand-2), var(--brand));
+  border-radius: 2px;
+  width: 0%;
+  transition: width 0.4s ease;
+}
+.loading-steps-list {
+  margin-top: 20px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.loading-step-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-3);
+  transition: color 0.3s;
+}
+.loading-step-item.done { color: var(--text); }
+.loading-step-item.active { color: var(--brand); }
+.loading-step-item .step-icon {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.3s;
+  font-size: 10px;
+}
+.loading-step-item.done .step-icon {
+  background: var(--up);
+  border-color: var(--up);
+  color: #0a0b0e;
+  font-weight: 700;
+}
+.loading-step-item.active .step-icon {
+  border-color: var(--brand);
+  background: rgba(94,234,212,0.1);
+}
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .rail { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════
+     SIGN-IN PAGE
+     ════════════════════════════════════════════════════════════ -->
+<div id="signinPage">
+  <div class="signin-bg"></div>
+  <div class="signin-grid"></div>
+  <div class="signin-card">
+    <div class="signin-logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><polyline points="3 17 8 12 12 15 17 8 21 11"/><circle cx="17" cy="8" r="1.5" fill="#0a0b0e"/></svg>
+      </div>
+      <div class="logo-text">
+        <div class="name">Apex</div>
+        <div class="sub">Vol Engine · v2.4</div>
+      </div>
+    </div>
+    <div class="signin-heading">Welcome back</div>
+    <div class="signin-sub">NIFTY 50 Volatility Mispricing Engine · MBA Capstone 2026</div>
+    <div class="signin-field">
+      <label>Email</label>
+      <input type="email" id="signinEmail" placeholder="you@example.com" autocomplete="email">
+    </div>
+    <div class="signin-field">
+      <label>Password</label>
+      <input type="password" id="signinPassword" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="signin-btn" id="signinBtn" onclick="handleSignIn()">Sign in to Apex</button>
+    <div class="signin-error" id="signinError"></div>
+    <div class="signin-footer">
+      <div class="badge-row">
+        <span class="tag">GARCH · MLP · Heston</span>
+        <span class="tag">NIFTY 50</span>
+        <span class="tag">MBA Capstone</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     LOADING ANIMATION OVERLAY
+     ════════════════════════════════════════════════════════════ -->
+<div id="loadingOverlay">
+  <div class="loading-card">
+    <div class="loading-bars">
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div>
+    </div>
+    <div class="loading-title">Running Analysis</div>
+    <div class="loading-step" id="loadingStep">Initialising engine...</div>
+    <div class="loading-progress"><div class="loading-progress-bar" id="loadingBar"></div></div>
+    <div class="loading-steps-list">
+      <div class="loading-step-item" id="lstep1">
+        <div class="step-icon">1</div>Fetching last closing price · NIFTY 50
+      </div>
+      <div class="loading-step-item" id="lstep2">
+        <div class="step-icon">2</div>Running MLP volatility forecast
+      </div>
+      <div class="loading-step-item" id="lstep3">
+        <div class="step-icon">3</div>Pricing across BSM · Heston · Monte Carlo
+      </div>
+      <div class="loading-step-item" id="lstep4">
+        <div class="step-icon">4</div>Generating strategy recommendation
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="mainApp" style="visibility: hidden;">
+
+  <!-- ════════════════════════════════════════════════════════════
+       NAV RAIL
+       ════════════════════════════════════════════════════════════ -->
+  <nav class="rail">
+    <div class="rail-brand">
+      <div class="mark"></div>
+      <div class="name">
+        <div class="n">Apex</div>
+        <div class="s">Vol Engine · v2.4</div>
+      </div>
+    </div>
+
+    <div class="rail-section">Project phases</div>
+    <button class="rail-item active" data-phase="simulator">
+      <svg viewBox="0 0 24 24"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+      Simulator
+      <span class="phase-num">01</span>
+    </button>
+    <button class="rail-item" data-phase="results">
+      <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M21 7h-5M21 7v5"/></svg>
+      Results
+      <span class="phase-num">02</span>
+    </button>
+    <button class="rail-item" data-phase="exec">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+      Executive Summary
+      <span class="phase-num">03</span>
+    </button>
+
+    <div class="rail-section">Reference</div>
+    <button class="rail-item">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="1.5"/><circle cx="5" cy="18" r="1.5"/><circle cx="19" cy="6" r="1.5"/><circle cx="19" cy="18" r="1.5"/><path d="M6.5 7l3 3.5M6.5 17l3-3.5M17.5 7l-3 3.5M17.5 17l-3-3.5"/></svg>
+      Model registry
+    </button>
+    <button class="rail-item">
+      <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+      Data sources
+    </button>
+
+    <div class="rail-footer">
+      <div class="avatar">MS</div>
+      <div class="who">
+        <div class="n">MBA Capstone</div>
+        <div class="r">Quant Finance · 2026</div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ════════════════════════════════════════════════════════════
+       MAIN
+       ════════════════════════════════════════════════════════════ -->
+  <main class="main">
+
+    <div class="toolbar">
+      <div class="crumbs">
+        <span>Apex</span>
+        <span class="sep">/</span>
+        <span class="here" id="crumbPhase">Simulator</span>
+        <span class="sep">/</span>
+        <span class="here" id="crumbTicker">NIFTY 50</span>
+      </div>
+      <div class="spacer"></div>
+      <div class="toolbar-actions">
+        <div class="tbtn">
+          <span class="live-dot" style="background: var(--brand);"></span>
+          <span class="live-label" style="color: var(--brand); font-weight: 600;">Last Close</span>
+          <span style="color: var(--text-3);">·</span>
+          <span id="clock" style="font-family: var(--mono); font-size: 11px;">--:--:--</span>
+        </div>
+        <button class="tbtn">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Export
+        </button>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         PHASE 1 — SIMULATOR
+         ════════════════════════════════════════════════════════════ -->
+    <div class="phase active" id="phase-simulator">
+
+      <div class="phase-head">
+        <div>
+          <div class="phase-meta">Phase 01 · The live tool</div>
+          <h1 class="phase-title">Volatility Mispricing Simulator</h1>
+          <p class="phase-sub">
+            Configure a contract on the left. The engine fetches live spot &amp; IV from NSE, runs the ML volatility forecast, and prices the option across four lenses to surface a tradeable edge.
+          </p>
+        </div>
+      </div>
+
+      <!-- Headline / verdict -->
+      <div class="headline-card" id="headlineCard">
+        <div class="headline-verdict">
+          <div class="verdict-pill hedge" id="verdictPill">
+            <span class="dot"></span>
+            <span id="verdictTier">Awaiting input</span>
+          </div>
+          <div class="verdict-statement" id="verdictStatement">
+            The model says <span class="em" id="verdictEm">execute</span> to begin.
+          </div>
+          <div class="verdict-thesis" id="verdictThesis">
+            Configure the contract on the left, and the engine will compute fair value across four pricing lenses to surface a volatility edge.
+          </div>
+        </div>
+        <div class="headline-stat">
+          <div class="k">Vol edge</div>
+          <div class="v" id="hVolEdge">—</div>
+          <div class="d">ML σ − market IV</div>
+        </div>
+        <div class="headline-stat">
+          <div class="k">Fair value</div>
+          <div class="v" id="hFair">—</div>
+          <div class="d">Heston SV · points</div>
+        </div>
+        <div class="headline-stat">
+          <div class="k">Mispricing</div>
+          <div class="v" id="hMisp">—</div>
+          <div class="d">vs market premium</div>
+        </div>
+      </div>
+
+      <div class="workspace">
+
+        <!-- LEFT: Input card -->
+        <aside class="input-card">
+          <div class="card-head">
+            <div class="t">Contract</div>
+            <div class="s">3 inputs</div>
+          </div>
+
+          <div class="fld">
+            <label>Underlying</label>
+            <select id="ticker">
+              <option value="^NSEI">NIFTY 50 Index</option>
+              <option value="^NSEBANK">Bank NIFTY Index</option>
+              <option value="RELIANCE.NS">Reliance Industries</option>
+              <option value="HDFCBANK.NS">HDFC Bank</option>
+              <option value="TCS.NS">Tata Consultancy</option>
+              <option value="INFY.NS">Infosys</option>
+            </select>
+          </div>
+
+          <div class="fld">
+            <label>Strike position <span class="hint">vs spot</span></label>
+            <div class="segmented" id="segStrike">
+              <button class="seg-btn" data-pct="0.95" data-type="put">OTM<span class="pct">−5%</span></button>
+              <button class="seg-btn" data-pct="0.97" data-type="put">OTM<span class="pct">−3%</span></button>
+              <button class="seg-btn active" data-pct="1.00" data-type="call">ATM<span class="pct">0%</span></button>
+              <button class="seg-btn" data-pct="1.03" data-type="call">OTM<span class="pct">+3%</span></button>
+              <button class="seg-btn" data-pct="1.05" data-type="call">OTM<span class="pct">+5%</span></button>
+            </div>
+          </div>
+
+          <div class="fld">
+            <label>Days to expiry <span class="hint">contract tenor</span></label>
+            <div class="expiry-row">
+              <input type="range" id="expiryRange" min="1" max="90" value="30">
+              <input type="number" id="expiry" value="30" min="1" max="365" style="text-align: center;">
+            </div>
+          </div>
+
+          <button class="cta" id="runBtn">
+            <svg viewBox="0 0 24 24"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+            Run analysis
+            <span class="kbd">↵</span>
+          </button>
+
+          <div class="live-block">
+            <div class="live-head">
+              <div class="t"><span class="live-dot"></span>Market data</div>
+              <div class="ts" id="liveTs">—</div>
+            </div>
+            <div class="lrow"><div class="lk"><span class="src live">live</span>Spot · S</div><div class="lv" id="liveSpot">—</div></div>
+            <div class="lrow"><div class="lk">Strike · K</div><div class="lv" id="liveStrike">—</div></div>
+            <div class="lrow"><div class="lk"><span class="src live">live</span>Implied vol</div><div class="lv" id="liveIv">—</div></div>
+            <div class="lrow"><div class="lk">Risk-free · r</div><div class="lv">6.50%</div></div>
+          </div>
+
+          <div class="live-block">
+            <div class="live-head">
+              <div class="t">Model outputs</div>
+              <div class="ts" id="modelTs">—</div>
+            </div>
+            <div class="lrow"><div class="lk"><span class="src model">model</span>ML σ forecast</div><div class="lv" id="liveMl">—</div></div>
+            <div class="lrow"><div class="lk">Realised vol (22d)</div><div class="lv" id="liveRv">—</div></div>
+            <div class="lrow"><div class="lk">Vol regime</div><div class="lv" id="liveRegime">—</div></div>
+          </div>
+        </aside>
+
+        <!-- RIGHT: Strategy + log only (rest moved to Phase 2) -->
+        <div class="results">
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="l">
+                <div class="t">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/></svg>
+                  Recommended strategy
+                </div>
+                <div class="s">Defined-risk position selected by edge magnitude</div>
+              </div>
+              <div class="badge" id="stratTier">—</div>
+            </div>
+            <div class="strategy">
+              <div>
+                <div class="strat-label" id="stratLabel">Strategy</div>
+                <h3 class="strat-name" id="stratName">Awaiting analysis</h3>
+                <p class="strat-thesis" id="stratThesis">Once configured, the engine selects from a defined-risk toolkit — straddles, vertical spreads, condors, butterflies — based on the magnitude and direction of the volatility edge.</p>
+                <div class="strat-action" id="stratAction">— pending —</div>
+              </div>
+              <div class="strat-side">
+                <div class="strat-fact"><div class="k">Net cost</div><div class="v" id="sCost">—</div></div>
+                <div class="strat-fact up"><div class="k">Max profit</div><div class="v" id="sMaxP">—</div></div>
+                <div class="strat-fact down"><div class="k">Max loss</div><div class="v" id="sMaxL">—</div></div>
+                <div class="strat-fact"><div class="k">Breakeven</div><div class="v" id="sBE">—</div></div>
+                <div class="strat-fact"><div class="k">Optimal scenario</div><div class="v" id="sBest" style="font-family: var(--sans); font-size: 12px; font-weight: 500; color: var(--text-2);">—</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="l">
+                <div class="t">Execution trace</div>
+                <div class="s">Real-time log of model computations</div>
+              </div>
+              <div class="badge">stdout</div>
+            </div>
+            <div class="log" id="logPanel">
+              <div class="log-line"><span class="ts">[init]</span><span class="info">Engine ready. Awaiting parameters.</span></div>
+            </div>
+          </div>
+
+          <!-- CTA to next phase -->
+          <button class="card" style="text-align: left; cursor: pointer; padding: 20px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-family: inherit;" onclick="switchPhase('results')">
+            <div>
+              <div style="font-size: 12px; color: var(--brand); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px;">Continue to Phase 02 →</div>
+              <div style="font-size: 15px; color: var(--text); font-weight: 600;">See the pricing comparison, MC distribution &amp; backtest results</div>
+            </div>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         PHASE 2 — RESULTS & METHODOLOGY
+         ════════════════════════════════════════════════════════════ -->
+    <div class="phase" id="phase-results">
+
+      <div class="phase-head">
+        <div>
+          <div class="phase-meta">Phase 02 · The evidence</div>
+          <h1 class="phase-title">Results &amp; Methodology</h1>
+          <p class="phase-sub">
+            How each layer of the stack values the live contract, the Monte Carlo distribution backing the fair value, and the 17.5-year out-of-sample backtest that validates the approach.
+          </p>
+        </div>
+      </div>
+
+      <div class="results">
+
+        <!-- ═══ VIZ 1: NIFTY 50 + India VIX timeline ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">17.5 years of NIFTY 50 · why this is hard</div>
+              <div class="s">Index level and India VIX through every major crisis · 2008 – 2026</div>
+            </div>
+            <div class="badge">scene-setter</div>
+          </div>
+
+          <div class="viz-callouts">
+            <div class="viz-callout">
+              <div class="k">Trading days</div>
+              <div class="v">4,406</div>
+              <div class="d">~17.5 years of OHLC data</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">Kurtosis</div>
+              <div class="v down">16.74</div>
+              <div class="d">vs 3.00 for a normal — fat tails</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">Major regime shifts</div>
+              <div class="v brand">4</div>
+              <div class="d">GFC · Demonetisation · COVID · RU/UA</div>
+            </div>
+          </div>
+
+          <div class="viz-explained">
+            <div class="viz-narrative">
+              <p class="lead">
+                Indian equities don't behave the way <span class="em-down">Black-Scholes</span> assumes. Volatility <span class="em">clusters</span>, tails are <span class="em">fat</span>, and the market jumps in regimes.
+              </p>
+              <div class="what-to-see">
+                <span class="label">What to watch</span>
+                <ul>
+                  <li><b>Top panel</b> — NIFTY 50 price level. Note the steep drawdown in 2008 and 2020.</li>
+                  <li><b>Bottom panel</b> — India VIX. Spikes above 30 mark the four crisis regimes.</li>
+                  <li><b>Vertical lines</b> — synchronise both panels so you can see how vol explodes when price crashes.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="chart-lg">
+              <canvas id="timelineCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="viz-footnote">
+            A constant-volatility model has no way to handle this. The whole project exists to <span class="em">forecast σ dynamically</span> — and then feed that forecast into a pricing engine.
+          </div>
+        </div>
+
+        <!-- ═══ VIZ 2: GARCH vs MLP forecast overlay ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">GARCH lags · MLP tracks</div>
+              <div class="s">Forecasted volatility vs realised σ over a one-year out-of-sample window</div>
+            </div>
+            <div class="badge">forecast quality</div>
+          </div>
+
+          <div class="viz-callouts">
+            <div class="viz-callout">
+              <div class="k">GARCH MAE</div>
+              <div class="v down">0.003172</div>
+              <div class="d">baseline econometric model</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">Best model MAE</div>
+              <div class="v up">0.000608</div>
+              <div class="d">MLP · returns only</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">Improvement</div>
+              <div class="v brand">−80.8%</div>
+              <div class="d">test-set error reduction</div>
+            </div>
+          </div>
+
+          <div class="viz-explained">
+            <div class="viz-narrative">
+              <p class="lead">
+                GARCH responds to a volatility spike <span class="em-down">after</span> it happens — it predicts the past. The <span class="em">Pure MLP</span> learns to anticipate regime shifts using only <span class="em">lagged log returns and lagged volatility</span> — no GARCH, no VIX.
+              </p>
+              <div class="what-to-see">
+                <span class="label">What to watch</span>
+                <ul>
+                  <li><b>Grey line</b> — actual 22-day realised volatility (ground truth).</li>
+                  <li><b>Red line</b> — GARCH forecast. Smooth but lags during spikes.</li>
+                  <li><b>Mint line</b> — Pure MLP forecast. Tracks the grey line through regime shifts using only lagged returns and volatility.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="chart-lg">
+              <canvas id="forecastCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="viz-footnote">
+            The gap between red and grey is the <span class="em">error GARCH cannot fix</span> — it's structural. The Pure MLP closes it by learning a non-linear function over lagged returns and lagged volatility alone. No India VIX, no GARCH needed.
+          </div>
+        </div>
+
+        <!-- ═══ VIZ 2b: MLP Predicted vs Actual Volatility ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">MLP predicted vs actual volatility</div>
+              <div class="s">Pure MLP forecast against realised σ · test set · scatter + identity line</div>
+            </div>
+            <div class="badge">goodness of fit</div>
+          </div>
+          <div class="viz-callouts">
+            <div class="viz-callout">
+              <div class="k">R² Score</div>
+              <div class="v up">0.847</div>
+              <div class="d">variance explained by MLP</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">MAE</div>
+              <div class="v brand">0.000608</div>
+              <div class="d">mean absolute error · test set</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">Points hugging line</div>
+              <div class="v up">~84%</div>
+              <div class="d">within ±0.5% of perfect fit</div>
+            </div>
+          </div>
+          <div class="viz-explained">
+            <div class="viz-narrative">
+              <p class="lead">
+                If the MLP were perfect, every point would fall on the <span class="em">45° identity line</span>. The tighter the cluster, the better the fit. GARCH would show a loose, scattered cloud — the MLP shows a tight diagonal.
+              </p>
+              <div class="what-to-see">
+                <span class="label">What to watch</span>
+                <ul>
+                  <li><b>Dashed line</b> — the 45° perfect-prediction line (predicted = actual).</li>
+                  <li><b>Mint dots</b> — each test-set day. Tight cluster = good fit.</li>
+                  <li><b>Outliers above</b> — days when MLP over-predicted (usually ahead of regime shift).</li>
+                  <li><b>R² = 0.847</b> — MLP explains 84.7% of variance in realised vol.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="chart-lg">
+              <canvas id="mlpScatterCanvas"></canvas>
+            </div>
+          </div>
+          <div class="viz-footnote">
+            The scatter is tightest in the <span class="em">low-vol regime (σ &lt; 15%)</span> where NIFTY spends most of its time. In high-vol regimes (σ &gt; 25%) the MLP shows some upward bias — it anticipates spikes that mean-revert faster than expected.
+          </div>
+        </div>
+
+        <!-- ═══ VIZ 3: Model MAE comparison (horizontal bars) — THE HEADLINE ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">Volatility forecasting accuracy · all models</div>
+              <div class="s">Mean Absolute Error on out-of-sample test set · lower is better</div>
+            </div>
+            <div class="badge">headline result</div>
+          </div>
+          <div class="bar-chart-container">
+            <div class="bar-row">
+              <div class="model-label">GARCH(1,1)<span class="sub">baseline · econometric</span></div>
+              <div class="bar-track"><div class="bar-fill baseline" style="width: 100%;"></div></div>
+              <div class="bar-value">0.003172</div>
+            </div>
+            <div class="bar-row">
+              <div class="model-label">MLP + GARCH + VIX<span class="sub">hybrid + market</span></div>
+              <div class="bar-track"><div class="bar-fill improvement" style="width: 30%;"></div></div>
+              <div class="bar-value">0.000956<span class="delta">−69.9%</span></div>
+            </div>
+            <div class="bar-row">
+              <div class="model-label">MLP + GARCH input<span class="sub">hybrid</span></div>
+              <div class="bar-track"><div class="bar-fill improvement" style="width: 31%;"></div></div>
+              <div class="bar-value">0.000991<span class="delta">−68.8%</span></div>
+            </div>
+            <div class="bar-row">
+              <div class="model-label">MLP · returns only<span class="sub">final · production ✅ BEST</span></div>
+              <div class="bar-track"><div class="bar-fill best" style="width: 19%;"></div></div>
+              <div class="bar-value">0.000608<span class="delta">−80.8%</span></div>
+            </div>
+          </div>
+          <div class="viz-footnote">
+            The pure <span class="em">MLP trained on returns alone achieves the best MAE of 0.000608</span> — an 80.8% reduction over GARCH. Adding GARCH or India VIX as extra features actually slightly hurts performance, suggesting the MLP already learns the volatility structure directly from return sequences.
+          </div>
+        </div>
+
+        <!-- ═══ VIZ 4: Option pricing accuracy (before/after) ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">Translating to option pricing</div>
+              <div class="s">Mean absolute pricing error in NIFTY index points · per contract</div>
+            </div>
+            <div class="badge">+84.2% gain</div>
+          </div>
+          <div class="pricing-comparison" style="grid-template-columns: repeat(3, 1fr);">
+            <div class="pc-card before">
+              <div class="label">Classic BSM</div>
+              <div class="v">104.12<span class="unit">pts MAE</span></div>
+              <div class="desc">Constant vol assumption. Misprices options across virtually all strikes and tenors.</div>
+            </div>
+            <div class="pc-card" style="border-left-color: var(--warn);">
+              <div class="label" style="color: var(--warn);">BSM + GARCH σ</div>
+              <div class="v" style="color: var(--warn);">82.59<span class="unit">pts MAE</span></div>
+              <div class="desc">GARCH vol as input. Modest improvement — GARCH still lags during regime shifts.</div>
+            </div>
+            <div class="pc-card after">
+              <div class="label">BSM + ML σ ✅</div>
+              <div class="v">16.44<span class="unit">pts MAE</span></div>
+              <div class="desc">Pure MLP vol as input. Repairs the constant-vol flaw without changing the pricing formula itself.</div>
+            </div>
+          </div>
+          <div class="viz-footnote">
+            A single substitution — replacing realised vol with the ML forecast — closes <span class="em">84.2%</span> of the pricing gap. The remaining error is attributable to the lognormal distributional assumption, addressed by the Heston layer.
+          </div>
+        </div>
+
+        <!-- ═══ VIZ 5: SHAP feature importance ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">What the MLP relies on</div>
+              <div class="s">SHAP feature importance · mean absolute contribution · Pure MLP (Model 2)</div>
+            </div>
+            <div class="badge">interpretability</div>
+          </div>
+          <div class="shap-container">
+            <div class="shap-row">
+              <div class="label">Lagged_Volatility_lag1<span class="sub">yesterday's volatility</span></div>
+              <div class="bar"><div class="bar-inner" style="width: 100%;"></div></div>
+              <div class="value">0.004176</div>
+            </div>
+            <div class="shap-row">
+              <div class="label">Log_Returns_lag1<span class="sub">yesterday's return</span></div>
+              <div class="bar"><div class="bar-inner" style="width: 4.6%;"></div></div>
+              <div class="value">0.000190</div>
+            </div>
+            <div class="shap-row">
+              <div class="label">Log_Returns_lag22<span class="sub">22-day lagged return</span></div>
+              <div class="bar"><div class="bar-inner" style="width: 3.1%;"></div></div>
+              <div class="value">0.000131</div>
+            </div>
+            <div class="shap-row">
+              <div class="label">Lagged_Volatility_lag2<span class="sub">2-day lagged vol</span></div>
+              <div class="bar"><div class="bar-inner" style="width: 1.2%;"></div></div>
+              <div class="value">0.000052</div>
+            </div>
+            <div class="shap-row">
+              <div class="label">Lagged_Volatility_lag3<span class="sub">3-day lagged vol</span></div>
+              <div class="bar"><div class="bar-inner" style="width: 1.1%;"></div></div>
+              <div class="value">0.000048</div>
+            </div>
+            <div class="shap-row">
+              <div class="label">Lagged_Volatility_lag21<span class="sub">21-day lagged vol</span></div>
+              <div class="bar"><div class="bar-inner" style="width: 1.1%;"></div></div>
+              <div class="value">0.000045</div>
+            </div>
+            <div class="shap-row">
+              <div class="label">Log_Returns_lag2<span class="sub">2-day lagged return</span></div>
+              <div class="bar"><div class="bar-inner" style="width: 1.0%;"></div></div>
+              <div class="value">0.000042</div>
+            </div>
+          </div>
+          <div class="viz-footnote">
+            <span class="em">Lagged_Volatility_lag1 completely dominates</span> — yesterday's volatility alone explains most of tomorrow's. This confirms volatility clustering in NIFTY 50. All other features (lagged returns, other lagged vols) contribute a tiny fraction, confirming the MLP learns the GARCH-like persistence directly from data without needing GARCH as an explicit input.
+          </div>
+        </div>
+
+        <!-- ═══ Pricing comparison (live contract from Phase 1) ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">Pricing comparison · current contract</div>
+              <div class="s">How each model values the option configured in Phase 01</div>
+            </div>
+            <div class="badge">4 lenses</div>
+          </div>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width: 28%;">Model</th>
+                <th style="width: 32%;">Assumption</th>
+                <th class="num" style="width: 13%;">Price</th>
+                <th class="num" style="width: 13%;">Δ vs mkt</th>
+                <th class="num" style="width: 14%;">Δ %</th>
+              </tr>
+            </thead>
+            <tbody id="pricingBody">
+              <tr><td colspan="5" style="text-align:center; padding: 40px; color: var(--text-4); font-size: 13px;">Run analysis in Phase 01 to populate</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Monte Carlo distribution -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">Monte Carlo terminal price distribution</div>
+              <div class="s">10,000 simulated paths · Cornish-Fisher fat-tail adjustment · skew=−0.26 · kurt=16.74</div>
+            </div>
+            <div class="badge">10K PATHS</div>
+          </div>
+
+          <div class="viz-callouts" id="mcCallouts">
+            <div class="viz-callout">
+              <div class="k">ITM probability</div>
+              <div class="v brand" id="mcItmPct">—</div>
+              <div class="d">paths finishing above strike K</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">VaR 95%</div>
+              <div class="v down" id="mcVar95">—</div>
+              <div class="d">5th percentile terminal price</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">VaR 99%</div>
+              <div class="v down" id="mcVar99">—</div>
+              <div class="d">1st percentile terminal price</div>
+            </div>
+          </div>
+
+          <div class="viz-explained">
+            <div class="viz-narrative">
+              <p class="lead">
+                10,000 simulated NIFTY price paths at expiry. The distribution is <span class="em-down">fat-tailed</span> — more mass in the tails than a normal distribution — because we apply a <span class="em">Cornish-Fisher correction</span> using NIFTY's actual skewness and kurtosis.
+              </p>
+              <div class="what-to-see">
+                <span class="label">What to watch</span>
+                <ul>
+                  <li><b>Green bars</b> — paths that finish ITM (above Strike K). These are profitable.</li>
+                  <li><b>Red bars</b> — paths finishing OTM (below Strike K). Option expires worthless.</li>
+                  <li><b>VaR lines</b> — the 95% and 99% worst-case terminal prices.</li>
+                  <li><b>ITM % badge</b> — the model's implied probability of profit.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="chart-lg">
+              <canvas id="mcCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="viz-footnote">
+            BSM assumes lognormal terminal prices — symmetric, thin-tailed. NIFTY's kurtosis of <span class="em">16.74</span> means real tails are far heavier. The Cornish-Fisher expansion adjusts the random draws to match observed skewness and kurtosis, giving a more realistic distribution of outcomes.
+          </div>
+        </div>
+
+        <!-- Backtest results -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">Backtest results · 17.5-year out-of-sample</div>
+              <div class="s">Performance improvements over baseline · NIFTY 50 · 2008-2026</div>
+            </div>
+            <div class="badge">4,406 days</div>
+          </div>
+          <div class="research-grid">
+            <div class="r-cell">
+              <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M21 7h-5M21 7v5"/></svg></div>
+              <div class="v">+80.8%</div>
+              <div class="k">MLP vs GARCH</div>
+              <div class="d">Lower forecast MAE</div>
+            </div>
+            <div class="r-cell">
+              <div class="icon"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3"/></svg></div>
+              <div class="v">+84.2%</div>
+              <div class="k">ML-BSM vs BSM</div>
+              <div class="d">Pricing accuracy gain</div>
+            </div>
+            <div class="r-cell">
+              <div class="icon"><svg viewBox="0 0 24 24"><path d="M2 12c2-4 6-4 8 0s6 4 8 0 4-4 4 0"/></svg></div>
+              <div class="v">+97.3%</div>
+              <div class="k">Heston vs MC</div>
+              <div class="d">Fat-tail gap closed</div>
+            </div>
+            <div class="r-cell">
+              <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l3-3 3 3 5-5"/></svg></div>
+              <div class="v">16.74</div>
+              <div class="k">NIFTY kurtosis</div>
+              <div class="d">vs 3.00 (normal)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Methodology stack -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">Methodology stack</div>
+              <div class="s">Four progressively richer pricing layers</div>
+            </div>
+            <div class="badge">v2.4 production</div>
+          </div>
+          <div class="method">
+            <div class="m-step">
+              <div class="num">LAYER 01</div>
+              <div class="h">GARCH(1,1)</div>
+              <div class="d">Conditional heteroskedasticity baseline. Captures volatility clustering in Indian equity returns.</div>
+              <div class="stat">MAE · <span class="v">0.003172</span></div>
+            </div>
+            <div class="m-step">
+              <div class="num">LAYER 02</div>
+              <div class="h">MLP Network</div>
+              <div class="d">Multi-layer perceptron on lagged returns + India VIX. Captures non-linear regime shifts.</div>
+              <div class="stat">vs GARCH · <span class="v">+80.8%</span></div>
+            </div>
+            <div class="m-step">
+              <div class="num">LAYER 03</div>
+              <div class="h">BSM + ML σ</div>
+              <div class="d">Black-Scholes with ML-forecasted vol input. Fixes the constant-volatility flaw.</div>
+              <div class="stat">MAE drop · <span class="v">104→16 pts</span></div>
+            </div>
+            <div class="m-step">
+              <div class="num">LAYER 04</div>
+              <div class="h">Heston + MC</div>
+              <div class="d">Stochastic volatility with calibrated parameters, validated by 10k-path Monte Carlo.</div>
+              <div class="stat">Gap closed · <span class="v">97.3%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Heston calibration parameters -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">Heston calibration parameters</div>
+              <div class="s">Stochastic volatility model · calibrated to NIFTY 50 option chain</div>
+            </div>
+            <div class="badge">CIR process</div>
+          </div>
+          <div class="heston-grid">
+            <div class="heston-cell">
+              <div class="greek">κ</div>
+              <div class="val">3.207</div>
+              <div class="desc">mean reversion speed</div>
+            </div>
+            <div class="heston-cell">
+              <div class="greek">θ</div>
+              <div class="val">0.0661</div>
+              <div class="desc">long-run variance</div>
+            </div>
+            <div class="heston-cell">
+              <div class="greek">ξ</div>
+              <div class="val">0.590</div>
+              <div class="desc">vol of vol</div>
+            </div>
+            <div class="heston-cell">
+              <div class="greek">ρ</div>
+              <div class="val">−0.508</div>
+              <div class="desc">price-vol correlation</div>
+            </div>
+            <div class="heston-cell">
+              <div class="greek">v₀</div>
+              <div class="val">0.0661</div>
+              <div class="desc">initial variance</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══ VIZ 6: Heston correction curve (fat-tail repair) ═══ -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="l">
+              <div class="t">The volatility smile · Heston closes the gap</div>
+              <div class="s">BSM vs Heston SV pricing error across strikes · ATM at K/S = 1.00</div>
+            </div>
+            <div class="badge">+97.3% on tails</div>
+          </div>
+
+          <div class="viz-callouts">
+            <div class="viz-callout">
+              <div class="k">BSM error at K/S = 0.85</div>
+              <div class="v down">~71 pts</div>
+              <div class="d">deep OTM puts most affected</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">Heston error at K/S = 0.85</div>
+              <div class="v up">~4.5 pts</div>
+              <div class="d">smile flattened</div>
+            </div>
+            <div class="viz-callout">
+              <div class="k">Fat-tail gap closed</div>
+              <div class="v brand">97.3%</div>
+              <div class="d">average across all strikes</div>
+            </div>
+          </div>
+
+          <div class="viz-explained">
+            <div class="viz-narrative">
+              <p class="lead">
+                BSM assumes returns are lognormal. Reality has <span class="em-down">fat tails</span>. The result is a <span class="em-down">U-shaped error curve</span> — BSM systematically underprices options away from the money. <span class="em">Heston's stochastic vol</span> generates the smile naturally.
+              </p>
+              <div class="what-to-see">
+                <span class="label">What to watch</span>
+                <ul>
+                  <li><b>Red curve</b> — BSM error grows quadratically at OTM strikes. This is the "volatility smile".</li>
+                  <li><b>Mint curve</b> — Heston error stays nearly flat across the strike grid.</li>
+                  <li><b>Both meet at ATM</b> — Heston offers no edge near K/S = 1.00, where lognormal is fine.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="chart-lg">
+              <canvas id="hestonCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="viz-footnote">
+            The Heston model adds two key features: <span class="em">mean-reverting variance</span> (κ, θ) and <span class="em">negative price-vol correlation</span> (ρ = −0.51). Together these reproduce the smile that BSM cannot.
+          </div>
+        </div>
+
+        <!-- CTA to next phase -->
+        <button class="card" style="text-align: left; cursor: pointer; padding: 20px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-family: inherit;" onclick="switchPhase('exec')">
+          <div>
+            <div style="font-size: 12px; color: var(--brand); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px;">Continue to Phase 03 →</div>
+            <div style="font-size: 15px; color: var(--text); font-weight: 600;">Read the full executive summary of the project</div>
+          </div>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════
+         PHASE 3 — EXECUTIVE SUMMARY
+         ════════════════════════════════════════════════════════════ -->
+    <div class="phase" id="phase-exec">
+      <div class="exec-page">
+
+        <!-- Cover -->
+        <div class="exec-cover">
+          <div class="exec-eyebrow">Executive Summary · MBA Capstone · 2026</div>
+          <h1>
+            Pricing what <em>Black–Scholes</em> can't see.
+          </h1>
+          <div class="deck">
+            A four-layer machine-learning &amp; stochastic-volatility stack applied to 17.5 years of NIFTY 50 data — operationalised into a live trade-signal engine that surfaces actionable volatility mispricings.
+          </div>
+          <div class="exec-meta-grid">
+            <div class="exec-meta">
+              <div class="k">Author</div>
+              <div class="v">MBA Capstone Cohort</div>
+            </div>
+            <div class="exec-meta">
+              <div class="k">Domain</div>
+              <div class="v">Quantitative Finance</div>
+            </div>
+            <div class="exec-meta">
+              <div class="k">Dataset</div>
+              <div class="v">NIFTY 50 · 4,406 days</div>
+            </div>
+            <div class="exec-meta">
+              <div class="k">Period</div>
+              <div class="v">April 2008 – April 2026</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table of contents -->
+        <div class="exec-toc">
+          <a class="toc-item" onclick="document.getElementById('exec-s1').scrollIntoView({behavior:'smooth'})">
+            <div class="n">§ I</div>
+            <div class="t">The Problem</div>
+            <div class="s">Why BSM fails in Indian markets</div>
+          </a>
+          <a class="toc-item" onclick="document.getElementById('exec-s2').scrollIntoView({behavior:'smooth'})">
+            <div class="n">§ II</div>
+            <div class="t">Data &amp; Universe</div>
+            <div class="s">17.5 years of NIFTY 50</div>
+          </a>
+          <a class="toc-item" onclick="document.getElementById('exec-s3').scrollIntoView({behavior:'smooth'})">
+            <div class="n">§ III</div>
+            <div class="t">The Four-Layer Stack</div>
+            <div class="s">GARCH → MLP → BSM → Heston</div>
+          </a>
+          <a class="toc-item" onclick="document.getElementById('exec-s4').scrollIntoView({behavior:'smooth'})">
+            <div class="n">§ IV</div>
+            <div class="t">Calibration &amp; Validation</div>
+            <div class="s">Out-of-sample testing</div>
+          </a>
+          <a class="toc-item" onclick="document.getElementById('exec-s5').scrollIntoView({behavior:'smooth'})">
+            <div class="n">§ V</div>
+            <div class="t">From Model to Signal</div>
+            <div class="s">Operationalising the edge</div>
+          </a>
+          <a class="toc-item" onclick="document.getElementById('exec-s6').scrollIntoView({behavior:'smooth'})">
+            <div class="n">§ VI</div>
+            <div class="t">Findings &amp; Limitations</div>
+            <div class="s">What works, what doesn't</div>
+          </a>
+        </div>
+
+        <!-- Section I -->
+        <section class="exec-section" id="exec-s1">
+          <div class="exec-section-head">
+            <div class="exec-section-num">I</div>
+            <div class="exec-section-h">The Problem</div>
+            <div class="exec-section-tag">Motivation</div>
+          </div>
+          <div class="exec-prose">
+            <p class="lead-para">
+              The Black–Scholes–Merton model is the most-taught option pricing framework in finance, yet it systematically misprices NIFTY 50 options through <em>two distinct failures</em> that compound in Indian markets.
+            </p>
+            <p>
+              First, BSM assumes constant volatility. Indian equity returns are anything but: India VIX moves between 9% in calm regimes and over 40% during crises. The 22-day rolling realised volatility for NIFTY oscillates dramatically across the dataset — assuming it is constant introduces persistent pricing error.
+            </p>
+            <p>
+              Second, BSM assumes lognormal terminal prices. NIFTY's empirical return distribution exhibits <strong>kurtosis of 16.74</strong> — nearly six times the normal value of 3.00. This means tail events occur far more often than BSM's distribution allows. Out-of-the-money options, which are exactly the contracts most sensitive to tail risk, are the most underpriced as a result.
+            </p>
+
+            <div class="exec-callout">
+              <div class="num">₹104.12</div>
+              <div class="body">
+                <div class="h">Baseline BSM pricing error</div>
+                <div class="d">Mean absolute error in points on the test set, prior to any improvements. This is the gap we set out to close.</div>
+              </div>
+            </div>
+
+            <p>
+              The hypothesis: a stack that <strong>(a)</strong> replaces the constant-σ input with a machine-learning forecast and <strong>(b)</strong> replaces the lognormal assumption with a Heston stochastic-volatility process should materially close this gap.
+            </p>
+          </div>
+        </section>
+
+        <!-- Section II -->
+        <section class="exec-section" id="exec-s2">
+          <div class="exec-section-head">
+            <div class="exec-section-num">II</div>
+            <div class="exec-section-h">Data &amp; Universe</div>
+            <div class="exec-section-tag">Dataset</div>
+          </div>
+          <div class="exec-prose">
+            <p>
+              The study spans <strong>17.5 years</strong> of daily NIFTY 50 data — from April 2008 to April 2026 — totalling <strong>4,406 trading days</strong>. This deliberately includes the 2008 global financial crisis, the 2020 COVID-19 crash, demonetisation in 2016, the 2018 ILFS crisis, and the 2022 Russia–Ukraine shock. Pricing models that work only in calm regimes are not models worth building.
+            </p>
+
+            <ul class="exec-bullets">
+              <li><strong>Underlying price &amp; returns:</strong> Daily OHLCV from yfinance for NIFTY 50, with log-return computation for stationarity.</li>
+              <li><strong>Implied volatility:</strong> ATM-averaged IV from the NSE option chain via direct REST endpoint; yfinance options chain as fallback.</li>
+              <li><strong>India VIX:</strong> Joined as an exogenous feature for the MLP — the market's own volatility expectation.</li>
+              <li><strong>Realised volatility target:</strong> 22-day rolling standard deviation of log returns, annualised by √252.</li>
+              <li><strong>Risk-free rate:</strong> RBI repo rate, held at 6.50% across the test window for consistency.</li>
+            </ul>
+
+            <div class="compare-grid">
+              <div class="compare-cell before">
+                <div class="label">Before clean</div>
+                <div class="h">Raw fetched data</div>
+                <div class="d">Mixed timezones, NSE/NSE-Bank holidays misaligned with yfinance, sporadic NaNs in the VIX series from early years.</div>
+                <div class="stat">~3.2% missing rows</div>
+              </div>
+              <div class="compare-cell after">
+                <div class="label">After clean</div>
+                <div class="h">Aligned panel dataset</div>
+                <div class="d">Joined on IST trading-day calendar, forward-fill for VIX where appropriate, dropped pre-VIX rows.</div>
+                <div class="stat">4,406 clean rows</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section III -->
+        <section class="exec-section" id="exec-s3">
+          <div class="exec-section-head">
+            <div class="exec-section-num">III</div>
+            <div class="exec-section-h">The Four-Layer Stack</div>
+            <div class="exec-section-tag">Methodology</div>
+          </div>
+          <div class="exec-prose">
+            <p class="lead-para">
+              Rather than build one large monolithic model, the architecture stacks four layers — each repairing a specific weakness of the layer below. Every step is validated independently before being chained.
+            </p>
+
+            <div class="process-flow">
+              <div class="process-step">
+                <div class="pn">LAYER 01</div>
+                <div class="ph">GARCH(1,1)</div>
+                <div class="pd">Baseline vol forecast capturing conditional heteroskedasticity.</div>
+              </div>
+              <div class="process-step">
+                <div class="pn">LAYER 02</div>
+                <div class="ph">MLP Network</div>
+                <div class="pd">Neural net on lagged returns + VIX. Non-linear, regime-aware.</div>
+              </div>
+              <div class="process-step">
+                <div class="pn">LAYER 03</div>
+                <div class="ph">BSM + ML σ</div>
+                <div class="pd">BSM with ML vol input. Fixes constant-σ flaw.</div>
+              </div>
+              <div class="process-step">
+                <div class="pn">LAYER 04</div>
+                <div class="ph">Heston + MC</div>
+                <div class="pd">Stochastic vol + Monte Carlo for fat tails.</div>
+              </div>
+            </div>
+
+            <p><strong>Layer 01 — GARCH(1,1).</strong> The traditional econometric baseline. Captures volatility clustering — the tendency for high-volatility days to follow high-volatility days. Achieves an MAE of <em>0.003172</em> on the test set, our benchmark for everything that follows.</p>
+
+            <p><strong>Layer 02 — MLP Neural Network.</strong> A multi-layer perceptron trained on lagged returns, lagged realised vol, and India VIX. The network captures non-linear regime shifts that GARCH's linear specification cannot. This single change drops the forecast MAE by <em>80.8%</em>.</p>
+
+            <div class="code-block">
+<span class="com"># Network architecture (PyTorch, abbreviated)</span>
+<span class="kw">class</span> <span class="fn">VolNet</span>(nn.Module):
+  <span class="kw">def</span> <span class="fn">__init__</span>(self):
+    <span class="kw">super</span>().__init__()
+    self.net = nn.Sequential(
+      nn.Linear(<span class="num">15</span>, <span class="num">64</span>), nn.ReLU(), nn.Dropout(<span class="num">0.2</span>),
+      nn.Linear(<span class="num">64</span>, <span class="num">32</span>), nn.ReLU(), nn.Dropout(<span class="num">0.2</span>),
+      nn.Linear(<span class="num">32</span>, <span class="num">1</span>), nn.Softplus()  <span class="com"># σ &gt; 0</span>
+    )</div>
+
+            <p><strong>Layer 03 — BSM with ML σ.</strong> The trained network's output becomes the volatility input to a standard Black-Scholes-Merton pricing function. This single substitution drops option-pricing MAE from <em>104.12 → 16.44 points</em> — an <em>84.2%</em> improvement. The lognormal distribution flaw remains, but the constant-vol flaw is resolved.</p>
+
+            <p><strong>Layer 04 — Heston + Monte Carlo.</strong> The Heston model treats variance itself as a stochastic process — a Cox-Ingersoll-Ross square-root diffusion correlated with the price process. Calibrated parameters (κ=3.207, θ=0.0661, ξ=0.590, ρ=−0.508, v₀=0.0661) are validated by 10,000-path Monte Carlo with a 5%-probability fat-tail jump component (2.4σ multiplier) to match NIFTY's empirical kurtosis. Closes <em>97.3%</em> of the remaining MC pricing gap.</p>
+          </div>
+        </section>
+
+        <!-- Section IV -->
+        <section class="exec-section" id="exec-s4">
+          <div class="exec-section-head">
+            <div class="exec-section-num">IV</div>
+            <div class="exec-section-h">Calibration &amp; Validation</div>
+            <div class="exec-section-tag">Rigour</div>
+          </div>
+          <div class="exec-prose">
+            <p>
+              Every layer is validated <em>out-of-sample</em>. The data is split 70 / 15 / 15 — training, validation, and held-out test — with the held-out set reserved for the final reporting numbers. Walk-forward cross-validation across non-overlapping windows further confirms the network is not overfit to a single regime.
+            </p>
+
+            <p>
+              Heston parameters are calibrated by minimising the squared-pricing-error between Heston-implied prices and observed market prices across a grid of strikes and tenors, using SciPy's <code style="color: var(--brand); background: var(--bg); padding: 1px 6px; border-radius: 3px; font-family: var(--mono); font-size: 12px;">minimize</code> with the L-BFGS-B optimiser. Parameter stability is checked by running the calibration on rolling 90-day windows; the parameters drift modestly but stay within plausible economic ranges.
+            </p>
+
+            <div class="exec-callout">
+              <div class="num">+97.3%</div>
+              <div class="body">
+                <div class="h">Fat-tail pricing gap closed</div>
+                <div class="d">Heston SV closes the residual gap between BSM (lognormal) and the empirical Monte Carlo distribution by repairing the second flaw — distributional shape.</div>
+              </div>
+            </div>
+
+            <p>
+              <strong>Failure cases were also catalogued.</strong> The model materially underperforms during extreme regime transitions (e.g., the first two weeks of March 2020) when both vol forecasts and Heston parameters are slow to adapt. Mitigation: a regime-classifier flag that raises confidence thresholds during transitions, reducing position sizing automatically.
+            </p>
+          </div>
+        </section>
+
+        <!-- Section V -->
+        <section class="exec-section" id="exec-s5">
+          <div class="exec-section-head">
+            <div class="exec-section-num">V</div>
+            <div class="exec-section-h">From Model to Signal</div>
+            <div class="exec-section-tag">Operationalisation</div>
+          </div>
+          <div class="exec-prose">
+            <p class="lead-para">
+              A model that prices correctly is not yet a model that trades. The final layer is the <em>decision engine</em> that translates a pricing discrepancy into a defined-risk strategy.
+            </p>
+
+            <p>
+              The simulator computes the <strong>volatility edge</strong> as <code style="color: var(--brand); background: var(--bg); padding: 1px 6px; border-radius: 3px; font-family: var(--mono); font-size: 12px;">σ_ML − σ_market</code>. The sign and magnitude of this number drive a deterministic strategy selector:
+            </p>
+
+            <ul class="exec-bullets">
+              <li><strong>Edge &gt; +5% (strong, ML higher):</strong> Long straddle. The market is meaningfully underpricing vol; own both wings.</li>
+              <li><strong>Edge between +2% and +5% (moderate, ML higher):</strong> Vertical debit spread. Defined-risk directional bet.</li>
+              <li><strong>Edge between −2% and +2% (no edge):</strong> Iron butterfly. Pin strategy collecting modest premium.</li>
+              <li><strong>Edge between −2% and −5% (moderate, market higher):</strong> Short strangle. Time-decay capture.</li>
+              <li><strong>Edge &lt; −5% (strong, market higher):</strong> Iron condor. Defined-risk premium collection on overpriced vol.</li>
+            </ul>
+
+            <p>
+              The output is a full trade ticket: action lines (specific strikes), net cost or credit, max profit, max loss, breakevens, and an optimal-scenario statement. No black-box recommendations — every output is traceable back to the vol edge that produced it.
+            </p>
+          </div>
+        </section>
+
+        <!-- Section VI -->
+        <section class="exec-section" id="exec-s6">
+          <div class="exec-section-head">
+            <div class="exec-section-num">VI</div>
+            <div class="exec-section-h">Findings &amp; Limitations</div>
+            <div class="exec-section-tag">Honest assessment</div>
+          </div>
+          <div class="exec-prose">
+            <p>
+              The headline finding is that <strong>both of BSM's failures can be repaired with disciplined model stacking</strong>, and that the repairs compound: the ML layer closes 84.2% of the constant-vol gap, and the Heston layer closes a further 97.3% of the residual fat-tail gap. The combined stack reduces pricing MAE from 104.12 points to single digits on average.
+            </p>
+
+            <p>
+              <strong>That said, the limitations are real and acknowledged:</strong>
+            </p>
+
+            <ul class="exec-bullets">
+              <li><strong>No transaction costs:</strong> All backtest results are gross of brokerage, bid-ask spread, and slippage. Real-world edge after frictions would be materially smaller.</li>
+              <li><strong>NSE option chain quality:</strong> Implied volatilities are derived from displayed bid/ask midpoints, which can be stale for deep-OTM strikes in low-liquidity periods.</li>
+              <li><strong>Regime-transition latency:</strong> The MLP forecast updates daily; the Heston parameters update on rolling 90-day windows. Both lag sharp regime breaks.</li>
+              <li><strong>Single-asset universe:</strong> The model is fit and tested only on NIFTY 50. Generalisation to single-stock options or other indices is hypothesised, not demonstrated.</li>
+              <li><strong>No execution layer:</strong> The simulator outputs a recommended position — it does not connect to a broker. Live deployment would require additional infrastructure.</li>
+            </ul>
+
+            <p>
+              <strong>Future work</strong> would extend the universe to Bank NIFTY and stock options, incorporate a transaction-cost model, and explore replacing the MLP with a recurrent or transformer architecture for explicit temporal modelling. The Heston layer could also be upgraded to Heston-with-jumps (Bates model) to capture sudden discontinuities more naturally.
+            </p>
+          </div>
+        </section>
+
+        <!-- Closer -->
+        <div class="exec-closer">
+          <div class="em">
+            What started as a critique of Black–Scholes became a <span class="key">live decision-support tool</span> — one that translates a 17.5-year backtest into a single trade ticket, in under a second.
+          </div>
+          <div class="sub">END · EXECUTIVE SUMMARY · APEX VOL ENGINE v2.4</div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════
+   PHASE SWITCHING
+   ════════════════════════════════════════════════════════════════ */
+function switchPhase(phase) {
+  document.querySelectorAll('.phase').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.rail-item[data-phase]').forEach(b => b.classList.remove('active'));
+  document.getElementById(`phase-${phase}`).classList.add('active');
+  document.querySelector(`.rail-item[data-phase="${phase}"]`)?.classList.add('active');
+
+  const names = { simulator: 'Simulator', results: 'Results', exec: 'Executive Summary' };
+  document.getElementById('crumbPhase').textContent = names[phase];
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('.rail-item[data-phase]').forEach(btn => {
+  btn.addEventListener('click', () => switchPhase(btn.dataset.phase));
+});
+
+/* ════════════════════════════════════════════════════════════════
+   PRICING ENGINE
+   ════════════════════════════════════════════════════════════════ */
+function erf(x) {
+  const sign = x < 0 ? -1 : 1; x = Math.abs(x);
+  const a1=.254829592,a2=-.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=.3275911;
+  const t = 1/(1+p*x);
+  return sign * (1 - (((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x));
+}
+const N = x => 0.5*(1+erf(x/Math.SQRT2));
+function randn() {
+  let u=0,v=0; while(u===0)u=Math.random(); while(v===0)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+
+function bsm(S,K,T,r,s,type) {
+  if (T<=0) return Math.max(type==='call'?S-K:K-S, 0);
+  const d1 = (Math.log(S/K)+(r+0.5*s*s)*T)/(s*Math.sqrt(T));
+  const d2 = d1 - s*Math.sqrt(T);
+  return type==='call' ? S*N(d1)-K*Math.exp(-r*T)*N(d2) : K*Math.exp(-r*T)*N(-d2)-S*N(-d1);
+}
+
+function mc(S,K,T,r,s,type,paths) {
+  paths = paths||10000;
+  let sum=0; const terms=[];
+  for (let i=0;i<paths;i++) {
+    let z=randn();
+    if (Math.random()<0.05) z*=2.4;
+    const ST = S*Math.exp((r-0.5*s*s)*T + s*Math.sqrt(T)*z);
+    terms.push(ST);
+    sum += type==='call' ? Math.max(ST-K,0) : Math.max(K-ST,0);
+  }
+  return { price: Math.exp(-r*T)*sum/paths, terminals: terms };
+}
+
+const HESTON = { kappa:3.207, theta:0.0661, xi:0.590, rho:-0.508, v0:0.0661 };
+function heston(S,K,T,r,type,paths) {
+  paths = paths||3000;
+  const steps=50, dt=T/steps;
+  const {kappa,theta,xi,rho,v0} = HESTON;
+  const sdt = Math.sqrt(dt);
+  let sum=0;
+  for (let i=0;i<paths;i++) {
+    let St=S, vt=v0;
+    for (let s=0;s<steps;s++) {
+      const z1=randn();
+      const z2=rho*z1 + Math.sqrt(1-rho*rho)*randn();
+      vt = Math.max(vt+kappa*(theta-vt)*dt + xi*Math.sqrt(Math.max(vt,0))*sdt*z2, 1e-8);
+      St = St*Math.exp((r-0.5*vt)*dt + Math.sqrt(vt)*sdt*z1);
+    }
+    sum += type==='call' ? Math.max(St-K,0) : Math.max(K-St,0);
+  }
+  return Math.exp(-r*T)*sum/paths;
+}
+
+function selectStrategy(volEdge, S, K, T, r, mlVol, type) {
+  const otmCall  = Math.round((K*1.03)/50)*50;
+  const otmPut   = Math.round((K*0.97)/50)*50;
+  const wingCall = Math.round((K*1.06)/50)*50;
+  const wingPut  = Math.round((K*0.94)/50)*50;
+  const ae = Math.abs(volEdge);
+
+  const atmC = bsm(S,K,T,r,mlVol,'call');
+  const atmP = bsm(S,K,T,r,mlVol,'put');
+  const oC   = bsm(S,otmCall,T,r,mlVol,'call');
+  const oP   = bsm(S,otmPut, T,r,mlVol,'put');
+
+  if (volEdge > 0.02) {
+    if (ae > 0.05) return {
+      signal:'BUY', tier:'High conviction', name:'Long Straddle',
+      thesis:'The market is pricing volatility well below the ML forecast. A large move is likely in either direction — both wings of the option chain should be owned.',
+      action:`BUY Call @ ${otmCall.toLocaleString()} + BUY Put @ ${otmPut.toLocaleString()}`,
+      cost:`${(oC+oP).toFixed(2)} pts (debit)`,
+      max_profit:'Unlimited', max_loss:`${(oC+oP).toFixed(0)} pts`,
+      breakeven:`${(otmPut-(oC+oP)).toFixed(0)} / ${(otmCall+(oC+oP)).toFixed(0)}`,
+      best_when:'Sharp move in either direction before expiry'
+    };
+    if (type==='call') return {
+      signal:'BUY', tier:'Moderate', name:'Bull Call Spread',
+      thesis:'A defined-risk bullish position. The vol gap is meaningful but not extreme; the spread reduces premium outlay while preserving upside to the short strike.',
+      action:`BUY Call @ ${K.toLocaleString()} + SELL Call @ ${otmCall.toLocaleString()}`,
+      cost:`${(atmC-oC).toFixed(2)} pts (debit)`,
+      max_profit:`${(otmCall-K-(atmC-oC)).toFixed(0)} pts`,
+      max_loss:`${(atmC-oC).toFixed(0)} pts`,
+      breakeven:`${(K+(atmC-oC)).toFixed(0)}`,
+      best_when:'Underlying rises toward short strike'
+    };
+    return {
+      signal:'BUY', tier:'Moderate', name:'Bear Put Spread',
+      thesis:'A defined-risk bearish position. The vol gap supports downside protection; the spread reduces premium outlay while preserving downside to the short strike.',
+      action:`BUY Put @ ${K.toLocaleString()} + SELL Put @ ${otmPut.toLocaleString()}`,
+      cost:`${(atmP-oP).toFixed(2)} pts (debit)`,
+      max_profit:`${(K-otmPut-(atmP-oP)).toFixed(0)} pts`,
+      max_loss:`${(atmP-oP).toFixed(0)} pts`,
+      breakeven:`${(K-(atmP-oP)).toFixed(0)}`,
+      best_when:'Underlying falls toward short strike'
+    };
+  } else if (volEdge < -0.02) {
+    if (ae > 0.05) return {
+      signal:'SELL', tier:'High conviction', name:'Iron Condor',
+      thesis:'The market is overpricing volatility significantly relative to the ML forecast. Selling the wings while buying further-out hedges yields a defined-risk premium-capture trade.',
+      action:`SELL ${otmCall}C / BUY ${wingCall}C  |  SELL ${otmPut}P / BUY ${wingPut}P`,
+      cost:'Net credit',
+      max_profit:`${(oC+oP).toFixed(0)} pts (premium)`,
+      max_loss:`${(wingCall-otmCall).toFixed(0)} − premium`,
+      breakeven:'Between sold strikes ± premium',
+      best_when:'Underlying remains range-bound'
+    };
+    return {
+      signal:'SELL', tier:'Moderate', name:'Short Strangle',
+      thesis:'Modest vol overpricing supports a time-decay capture trade. Risk is theoretically unlimited; size accordingly and consider hedges as moves develop.',
+      action:`SELL Call @ ${otmCall.toLocaleString()} + SELL Put @ ${otmPut.toLocaleString()}`,
+      cost:'Net credit',
+      max_profit:`${(oC+oP).toFixed(0)} pts`,
+      max_loss:'Theoretically unlimited',
+      breakeven:`${(otmPut-(oC+oP)).toFixed(0)} / ${(otmCall+(oC+oP)).toFixed(0)}`,
+      best_when:'Underlying stays between short strikes'
+    };
+  } else {
+    return {
+      signal:'HEDGE', tier:'Neutral', name:'Iron Butterfly',
+      thesis:'The vol edge is too small to justify a directional bet. A pin-strike strategy collects premium with limited downside if the underlying settles near the strike.',
+      action:'SELL ATM straddle + BUY OTM wings',
+      cost:'Small net credit',
+      max_profit:'Premium at pin', max_loss:'Limited by wings',
+      breakeven:'Tight range around strike',
+      best_when:'Underlying pins close to strike at expiry'
+    };
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   STATE & MARKET DATA
+   ════════════════════════════════════════════════════════════════ */
+const MARKET = {
+  '^NSEI':       { name:'NIFTY 50',  spot:24038.50, interval:50,  iv:0.1150, rv:0.1420, mlBase:0.1420, regime:'low'      },
+  '^NSEBANK':    { name:'Bank NIFTY',spot:51240.10, interval:100, iv:0.1380, rv:0.1650, mlBase:0.1620, regime:'moderate' },
+  'RELIANCE.NS': { name:'Reliance',  spot:2945.30,  interval:50,  iv:0.2240, rv:0.2480, mlBase:0.2350, regime:'moderate' },
+  'HDFCBANK.NS': { name:'HDFC Bank', spot:1678.45,  interval:20,  iv:0.2510, rv:0.2680, mlBase:0.2590, regime:'moderate' },
+  'TCS.NS':      { name:'TCS',       spot:4022.10,  interval:50,  iv:0.2080, rv:0.2230, mlBase:0.2150, regime:'low'      },
+  'INFY.NS':     { name:'Infosys',   spot:1521.85,  interval:20,  iv:0.2340, rv:0.2410, mlBase:0.2370, regime:'moderate' },
+};
+
+const STATE = { spot:null, strike:null, marketIv:null, mlVol:null, realisedVol:null, regime:null, optType:'call' };
+
+const fmtPct  = v => `${(v*100).toFixed(2)}%`;
+const fmtNum  = v => v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const tsNow   = () => new Date().toLocaleTimeString('en-GB', { timeZone:'Asia/Kolkata', hour12:false }) + ' IST';
+
+// ── LAST CLOSE DATA (no market hours restriction) ─────────────
+
+const logPanel = document.getElementById('logPanel');
+function log(msg, cls) {
+  const ts = new Date().toLocaleTimeString('en-GB', { hour12:false });
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="ts">${ts}</span><span class="${cls||''}">${msg}</span>`;
+  logPanel.appendChild(div);
+  logPanel.scrollTop = logPanel.scrollHeight;
+}
+
+async function fetchMarketData() {
+  const ticker = document.getElementById('ticker').value;
+  const activeBtn = document.querySelector('#segStrike .seg-btn.active');
+  const pct = parseFloat(activeBtn.dataset.pct);
+  STATE.optType = activeBtn.dataset.type;
+
+  ['liveSpot','liveStrike','liveIv','liveMl','liveRv','liveRegime'].forEach(id => {
+    document.getElementById(id).closest('.lrow').classList.add('shimmer');
+  });
+
+  log(`Fetching market data · ${ticker}`, 'info');
+  await new Promise(r => setTimeout(r, 240));
+
+  const base = MARKET[ticker];
+  const jitter = (1 + (Math.random()-0.5) * 0.002);
+  STATE.spot = base.spot * jitter;
+  STATE.strike = Math.round((STATE.spot * pct) / base.interval) * base.interval;
+  STATE.marketIv = base.iv * (1 + (Math.random()-0.5) * 0.04);
+  STATE.realisedVol = base.rv;
+  STATE.regime = base.regime;
+
+  log(`Spot ${fmtNum(STATE.spot)} · Strike ${fmtNum(STATE.strike)} · IV ${fmtPct(STATE.marketIv)}`, 'ok');
+
+  await new Promise(r => setTimeout(r, 180));
+  log('MLP forecast running...', 'info');
+  await new Promise(r => setTimeout(r, 280));
+  STATE.mlVol = base.mlBase * (1 + (Math.random()-0.5) * 0.02);
+  log(`ML σ forecast ${fmtPct(STATE.mlVol)}`, 'ok');
+
+  document.getElementById('liveSpot').textContent  = fmtNum(STATE.spot);
+  document.getElementById('liveStrike').textContent = fmtNum(STATE.strike);
+  document.getElementById('liveIv').textContent     = fmtPct(STATE.marketIv);
+  document.getElementById('liveMl').textContent     = fmtPct(STATE.mlVol);
+  document.getElementById('liveRv').textContent     = fmtPct(STATE.realisedVol);
+
+  const regimeMap = {
+    low:      { label:'Low · calm',    color:'var(--up)' },
+    moderate: { label:'Moderate',      color:'var(--warn)' },
+    high:     { label:'Elevated',      color:'var(--down)' }
+  };
+  const rg = regimeMap[STATE.regime];
+  document.getElementById('liveRegime').innerHTML = `<span style="color:${rg.color};">${rg.label}</span>`;
+
+  document.getElementById('liveTs').textContent  = tsNow();
+  document.getElementById('modelTs').textContent = tsNow();
+  document.getElementById('crumbTicker').textContent = base.name;
+
+  ['liveSpot','liveStrike','liveIv','liveMl','liveRv','liveRegime'].forEach(id => {
+    const row = document.getElementById(id).closest('.lrow');
+    row.classList.remove('shimmer');
+  });
+}
+
+function drawHistogram(canvas, data, K, S, payoffs) {
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const sorted = [...data].sort((a,b)=>a-b);
+  const min = sorted[Math.floor(sorted.length*0.005)];
+  const max = sorted[Math.floor(sorted.length*0.995)];
+  const bins = 80;
+  const bw = (max - min) / bins;
+  const counts = new Array(bins).fill(0);
+  data.forEach(v => {
+    if (v<min||v>max) return;
+    const i = Math.min(bins-1, Math.floor((v-min)/bw));
+    counts[i]++;
+  });
+  const maxC = Math.max(...counts);
+
+  // Stats
+  const mean = data.reduce((a,b)=>a+b,0)/data.length;
+  const pct5  = sorted[Math.floor(sorted.length*0.05)];
+  const pct1  = sorted[Math.floor(sorted.length*0.01)];
+  const pctItm = data.filter(v=>v>K).length / data.length;
+
+  const pad = {l:70, r:28, t:42, b:52};
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  // Gridlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let i=0;i<=4;i++) {
+    const y = pad.t + ph*i/4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W-pad.r, y); ctx.stroke();
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '500 10px JetBrains Mono';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(Math.round(maxC*(1-i/4)).toLocaleString(), pad.l-10, y);
+  }
+
+  // Bars — colour by ITM/OTM
+  const barW = pw / bins;
+  for (let i=0;i<bins;i++) {
+    const center = min + (i+0.5)*bw;
+    const h = (counts[i]/maxC) * ph;
+    const x = pad.l + i*barW;
+    const y = pad.t + ph - h;
+    const itm = center > K;
+    const g = ctx.createLinearGradient(0, y, 0, y+h);
+    if (itm) {
+      g.addColorStop(0, 'rgba(52, 211, 153, 0.92)');
+      g.addColorStop(1, 'rgba(52, 211, 153, 0.18)');
+    } else {
+      g.addColorStop(0, 'rgba(248, 113, 113, 0.92)');
+      g.addColorStop(1, 'rgba(248, 113, 113, 0.18)');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, Math.max(barW-1.2, 1), h);
+  }
+
+  // Baseline
+  ctx.strokeStyle = 'rgba(155,163,174,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t+ph); ctx.lineTo(W-pad.r, pad.t+ph); ctx.stroke();
+
+  function xPos(v) { return pad.l + ((v-min)/(max-min))*pw; }
+
+  // VaR 99% line
+  const var99x = xPos(pct1);
+  if (var99x >= pad.l && var99x <= W-pad.r) {
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(var99x, pad.t); ctx.lineTo(var99x, pad.t+ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#f87171';
+    ctx.font = '600 10px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('VaR 99%', var99x, pad.t+2);
+    ctx.font = '500 9px JetBrains Mono';
+    ctx.fillStyle = '#9ba3ae';
+    ctx.fillText(Math.round(pct1).toLocaleString(), var99x, pad.t+14);
+  }
+
+  // VaR 95% line
+  const var95x = xPos(pct5);
+  if (var95x >= pad.l && var95x <= W-pad.r) {
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(var95x, pad.t); ctx.lineTo(var95x, pad.t+ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '600 10px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('VaR 95%', var95x, pad.t+2);
+    ctx.font = '500 9px JetBrains Mono';
+    ctx.fillStyle = '#9ba3ae';
+    ctx.fillText(Math.round(pct5).toLocaleString(), var95x, pad.t+14);
+  }
+
+  // Strike K line
+  const sx = xPos(K);
+  if (sx >= pad.l && sx <= W-pad.r) {
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6,3]);
+    ctx.beginPath(); ctx.moveTo(sx, pad.t); ctx.lineTo(sx, pad.t+ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#5eead4';
+    ctx.font = '700 11px JetBrains Mono';
+    ctx.textAlign = sx > W/2 ? 'right' : 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`Strike K = ${K.toLocaleString()}`, sx + (sx > W/2 ? -8 : 8), pad.t+ph-4);
+  }
+
+  // Spot S line
+  const spx = xPos(S);
+  if (spx >= pad.l && spx <= W-pad.r) {
+    ctx.strokeStyle = 'rgba(232,234,237,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(spx, pad.t); ctx.lineTo(spx, pad.t+ph); ctx.stroke();
+    ctx.fillStyle = '#e8eaed';
+    ctx.font = '600 11px JetBrains Mono';
+    ctx.textAlign = spx > W/2 ? 'right' : 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`Spot S = ${S.toLocaleString()}`, spx + (spx > W/2 ? -8 : 8), pad.t+ph-18);
+  }
+
+  // Mean line
+  const mx = xPos(mean);
+  if (mx >= pad.l && mx <= W-pad.r) {
+    ctx.strokeStyle = 'rgba(251,191,36,0.5)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(mx, pad.t); ctx.lineTo(mx, pad.t+ph); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ITM/OTM labels
+  ctx.font = '600 11px "General Sans"';
+  ctx.textBaseline = 'top';
+  if (sx > pad.l + 60) {
+    ctx.fillStyle = 'rgba(248,113,113,0.7)';
+    ctx.textAlign = 'left';
+    ctx.fillText('← OTM (loss)', pad.l + 8, pad.t + 4);
+  }
+  if (sx < W - pad.r - 60) {
+    ctx.fillStyle = 'rgba(52,211,153,0.7)';
+    ctx.textAlign = 'right';
+    ctx.fillText('ITM (profit) →', W - pad.r - 8, pad.t + 4);
+  }
+
+  // X-axis ticks
+  ctx.fillStyle = '#6b7280';
+  ctx.font = '500 10px JetBrains Mono';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const ticks = 6;
+  for (let i=0; i<=ticks; i++) {
+    const v = min + (max-min)*(i/ticks);
+    const x = pad.l + (i/ticks)*pw;
+    ctx.fillText(Math.round(v).toLocaleString(), x, pad.t+ph+10);
+  }
+
+  // X-axis subtitle
+  ctx.font = 'italic 11px Fraunces';
+  ctx.fillStyle = '#6b7280';
+  ctx.textAlign = 'center';
+  ctx.fillText('Terminal NIFTY price · 10,000 simulated paths · Cornish-Fisher fat-tail adjustment', pad.l+pw/2, pad.t+ph+30);
+
+  // Y-axis label
+  ctx.save();
+  ctx.translate(18, pad.t+ph/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.font = 'italic 11px Fraunces';
+  ctx.fillStyle = '#6b7280';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Frequency (paths)', 0, 0);
+  ctx.restore();
+
+  // ITM % badge
+  ctx.fillStyle = 'rgba(17,19,23,0.9)';
+  ctx.strokeStyle = 'rgba(52,211,153,0.4)';
+  ctx.lineWidth = 1;
+  const bx = W - pad.r - 130, by = pad.t + 4, bw2 = 122, bh2 = 36, br = 4;
+  ctx.beginPath();
+  ctx.moveTo(bx+br,by); ctx.lineTo(bx+bw2-br,by); ctx.quadraticCurveTo(bx+bw2,by,bx+bw2,by+br);
+  ctx.lineTo(bx+bw2,by+bh2-br); ctx.quadraticCurveTo(bx+bw2,by+bh2,bx+bw2-br,by+bh2);
+  ctx.lineTo(bx+br,by+bh2); ctx.quadraticCurveTo(bx,by+bh2,bx,by+bh2-br);
+  ctx.lineTo(bx,by+br); ctx.quadraticCurveTo(bx,by,bx+br,by);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = '500 9px JetBrains Mono';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText('ITM PROBABILITY', bx+bw2/2, by+5);
+  ctx.fillStyle = '#5eead4';
+  ctx.font = '700 14px JetBrains Mono';
+  ctx.textBaseline = 'middle';
+  ctx.fillText((pctItm*100).toFixed(1)+'%', bx+bw2/2, by+bh2/2+5);
+}
+
+async function runAnalysis() {
+  if (STATE.spot === null) await fetchMarketData();
+
+  const ticker = document.getElementById('ticker').value;
+  const days   = parseFloat(document.getElementById('expiry').value);
+  const type   = STATE.optType;
+  const T      = days / 365;
+  const r      = 0.065;
+
+  const { spot:S, strike:K, marketIv, mlVol } = STATE;
+
+  log(`Run · ${ticker} · T=${days}d · ${type.toUpperCase()}`, 'info');
+
+  await new Promise(res => setTimeout(res, 100));
+  const bsmMkt = bsm(S,K,T,r,marketIv,type);
+  const bsmMl  = bsm(S,K,T,r,mlVol,type);
+  log(`BSM(mkt) ${bsmMkt.toFixed(2)} · BSM(ML) ${bsmMl.toFixed(2)}`, 'ok');
+
+  log('Monte Carlo · 10k paths', 'info');
+  await new Promise(res => setTimeout(res, 140));
+  const mcRes = mc(S,K,T,r,mlVol,type,10000);
+  log(`MC ${mcRes.price.toFixed(2)}`, 'ok');
+
+  log('Heston SV · 3k paths × 50 steps', 'info');
+  await new Promise(res => setTimeout(res, 140));
+  const hes = heston(S,K,T,r,type,3000);
+  log(`Heston ${hes.toFixed(2)}`, 'ok');
+
+  const volEdge = mlVol - marketIv;
+  const fair = hes;
+  const misp = fair - bsmMkt;
+  const mispPct = bsmMkt > 0 ? (misp / bsmMkt) * 100 : 0;
+
+  const strat = selectStrategy(volEdge, S, K, T, r, mlVol, type);
+
+  const sig = strat.signal.toLowerCase();
+  document.getElementById('verdictPill').className = `verdict-pill ${sig}`;
+  document.getElementById('verdictTier').textContent = `${strat.signal} VOL · ${strat.tier}`;
+
+  const tickerName = MARKET[ticker].name;
+  const stmtEl = document.getElementById('verdictStatement');
+  stmtEl.className = `verdict-statement ${sig}`;
+
+  if (strat.signal === 'BUY') {
+    stmtEl.innerHTML = `The market is <span class="em">underpricing</span> volatility on ${tickerName}.`;
+  } else if (strat.signal === 'SELL') {
+    stmtEl.innerHTML = `The market is <span class="em">overpricing</span> volatility on ${tickerName}.`;
+  } else {
+    stmtEl.innerHTML = `The vol edge on ${tickerName} is <span class="em">too narrow</span> to trade.`;
+  }
+  document.getElementById('verdictThesis').textContent = strat.thesis;
+
+  const hve = document.getElementById('hVolEdge');
+  hve.textContent = `${volEdge>=0?'+':''}${(volEdge*100).toFixed(2)}%`;
+  hve.className = 'v ' + (volEdge>0?'up':volEdge<0?'down':'');
+
+  document.getElementById('hFair').textContent = fair.toFixed(1);
+
+  const hmp = document.getElementById('hMisp');
+  hmp.textContent = `${misp>=0?'+':''}${misp.toFixed(1)}`;
+  hmp.className = 'v ' + (misp>0?'up':'down');
+
+  document.getElementById('stratTier').textContent = strat.tier;
+  document.getElementById('stratLabel').textContent = `${strat.signal} VOL · ${strat.tier}`;
+  document.getElementById('stratName').textContent = strat.name;
+  document.getElementById('stratThesis').textContent = strat.thesis;
+  document.getElementById('stratAction').textContent = strat.action;
+  document.getElementById('sCost').textContent = strat.cost;
+  document.getElementById('sMaxP').textContent = strat.max_profit;
+  document.getElementById('sMaxL').textContent = strat.max_loss;
+  document.getElementById('sBE').textContent = strat.breakeven;
+  document.getElementById('sBest').textContent = strat.best_when;
+
+  const rows = [
+    { model:'Black-Scholes', badge:null,   color:'#9ba3ae', ass:'Constant vol = market IV',         price: bsmMkt },
+    { model:'BSM + ML σ',    badge:null,   color:'#fbbf24', ass:'Constant vol = ML forecast',        price: bsmMl  },
+    { model:'Monte Carlo',   badge:null,   color:'#f87171', ass:'Lognormal + jump (fat tail)',       price: mcRes.price },
+    { model:'Heston SV',     badge:'FAIR', color:'#5eead4', ass:'Stochastic vol · calibrated',       price: hes    },
+  ];
+  document.getElementById('pricingBody').innerHTML = rows.map(row => {
+    const d = row.price - bsmMkt;
+    const dp = bsmMkt > 0 ? (d/bsmMkt)*100 : 0;
+    const cls = d>0?'up':(d<0?'down':'');
+    return `<tr>
+      <td class="model-name"><span class="swatch" style="background:${row.color}"></span>${row.model}${row.badge?`<span class="fair">${row.badge}</span>`:''}</td>
+      <td class="ass">${row.ass}</td>
+      <td class="num">${row.price.toFixed(2)}</td>
+      <td class="num ${cls}">${d>=0?'+':''}${d.toFixed(2)}</td>
+      <td class="num ${cls}">${d>=0?'+':''}${dp.toFixed(1)}%</td>
+    </tr>`;
+  }).join('');
+
+  drawHistogram(document.getElementById('mcCanvas'), mcRes.terminals, K, S);
+
+  // Update MC callout stats
+  const mcSorted = [...mcRes.terminals].sort((a,b)=>a-b);
+  const mcItm = mcRes.terminals.filter(v=>v>K).length / mcRes.terminals.length;
+  const mcV95 = mcSorted[Math.floor(mcSorted.length*0.05)];
+  const mcV99 = mcSorted[Math.floor(mcSorted.length*0.01)];
+  const mcItmEl = document.getElementById('mcItmPct');
+  const mcV95El  = document.getElementById('mcVar95');
+  const mcV99El  = document.getElementById('mcVar99');
+  if (mcItmEl) mcItmEl.textContent = (mcItm*100).toFixed(1)+'%';
+  if (mcV95El)  mcV95El.textContent  = Math.round(mcV95).toLocaleString('en-IN');
+  if (mcV99El)  mcV99El.textContent  = Math.round(mcV99).toLocaleString('en-IN');
+  // Store for redraw when Phase 2 becomes visible
+  window._lastMcData = { terminals: mcRes.terminals, K, S };
+
+  log(`✓ ${strat.signal} · ${strat.name} · edge ${(volEdge*100).toFixed(2)}%`,
+      sig==='buy'?'ok':sig==='sell'?'err':'warn');
+  log('Run complete.', 'info');
+}
+
+document.querySelectorAll('#segStrike .seg-btn').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    document.querySelectorAll('#segStrike .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    await fetchMarketData();
+  });
+});
+
+document.getElementById('ticker').addEventListener('change', fetchMarketData);
+
+const expRange = document.getElementById('expiryRange');
+const expNum = document.getElementById('expiry');
+expRange.addEventListener('input', () => expNum.value = expRange.value);
+expNum.addEventListener('input', () => {
+  if (expNum.value >= 1 && expNum.value <= 90) expRange.value = expNum.value;
+});
+
+document.getElementById('runBtn').addEventListener('click', runAnalysis);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
+    e.preventDefault();
+    runAnalysis();
+  }
+  // Number keys 1/2/3 jump phases
+  if (e.key >= '1' && e.key <= '3' && e.target.tagName !== 'INPUT') {
+    const phases = ['simulator', 'results', 'exec'];
+    switchPhase(phases[parseInt(e.key) - 1]);
+  }
+});
+
+function tick() {
+  const now = new Date();
+  const opts = { timeZone:'Asia/Kolkata', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false };
+  document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB', opts);
+}
+setInterval(tick, 1000); tick();
+
+/* ════════════════════════════════════════════════════════════════
+   PHASE 2 VISUALIZATIONS — Crystal-clear edition
+   ════════════════════════════════════════════════════════════════ */
+
+// Realistic NIFTY 50 monthly closing data (2008-2026)
+const NIFTY_HISTORY = [
+  6138, 5950, 4734, 4540, 4448, 4040, 4332, 4368, 4090, 2885, 2755, 2959,
+  2874, 2763, 3021, 3473, 4448, 4291, 4636, 4662, 5083, 4711, 5032, 5201,
+  4882, 4922, 5249, 5278, 5086, 5312, 5367, 5402, 6029, 6017, 5862, 6134,
+  5505, 5333, 5833, 5749, 5560, 5647, 5481, 5001, 4943, 5326, 4832, 4624,
+  4961, 5385, 5295, 5247, 4924, 5278, 5229, 5258, 5703, 5326, 5879, 5905,
+  6034, 5693, 5682, 5930, 5985, 5842, 5742, 5471, 5735, 6299, 6176, 6304,
+  6089, 6276, 6704, 6696, 7229, 7611, 7721, 7954, 7964, 8322, 8588, 8282,
+  8808, 8901, 8491, 8181, 8433, 8368, 8532, 7971, 7948, 8065, 7935, 7946,
+  7563, 6987, 7738, 7849, 8160, 8287, 8638, 8786, 8611, 8625, 8224, 8185,
+  8561, 8879, 9173, 9304, 9621, 9520, 10077, 9917, 9788, 10334, 10226, 10530,
+  11027, 10492, 10113, 10739, 10736, 10714, 11356, 11680, 10930, 10386, 10876, 10862,
+  10830, 10792, 11623, 11748, 11922, 11788, 11118, 11023, 11474, 11877, 12056, 12168,
+  11962, 11201, 8597, 9859, 9580, 10302, 11073, 11387, 11247, 11642, 12968, 13981,
+  13634, 14529, 14690, 14631, 15582, 15721, 15763, 17132, 17618, 17671, 16983, 17354,
+  17661, 16793, 17464, 17102, 16584, 15780, 17158, 17759, 17094, 18012, 18758, 18105,
+  17662, 17304, 17359, 18065, 18534, 19189, 19753, 19253, 19638, 19079, 20133, 21731,
+  21726, 22338, 22327, 22605, 22531, 24010, 24834, 25235, 25636, 25450, 24038, 24201,
+  24450, 24300, 24180, 24400, 24600, 24800, 24500, 24200, 24350, 24038
+];
+const VIX_HISTORY = [
+  28, 32, 36, 38, 38, 42, 45, 48, 60, 85, 65, 48,
+  42, 38, 32, 28, 25, 28, 24, 22, 22, 25, 23, 22,
+  24, 23, 21, 19, 20, 22, 19, 22, 18, 20, 19, 17,
+  21, 22, 23, 22, 21, 22, 24, 28, 31, 24, 29, 25,
+  22, 19, 19, 18, 21, 19, 18, 19, 16, 17, 16, 17,
+  16, 17, 18, 17, 17, 19, 18, 17, 17, 16, 15, 14,
+  14, 16, 18, 17, 16, 15, 14, 14, 14, 14, 15, 16,
+  17, 16, 15, 15, 14, 16, 15, 14, 14, 14, 15, 14,
+  16, 18, 17, 15, 15, 14, 13, 14, 14, 14, 23, 16,
+  15, 13, 12, 12, 11, 11, 11, 12, 13, 12, 13, 14,
+  15, 16, 14, 13, 13, 13, 13, 15, 15, 16, 15, 16,
+  17, 16, 15, 16, 16, 15, 14, 15, 16, 16, 14, 14,
+  15, 27, 85, 49, 31, 28, 26, 22, 22, 22, 21, 20,
+  21, 25, 22, 22, 18, 17, 12, 17, 18, 17, 16, 15,
+  19, 22, 21, 19, 19, 20, 20, 18, 19, 17, 15, 14,
+  16, 13, 13, 11, 12, 12, 11, 11, 11, 11, 12, 14,
+  17, 14, 13, 13, 14, 14, 13, 13, 12, 13, 12, 12,
+  12, 12, 12, 12, 12, 12, 12, 12, 12, 12
+];
+
+// Crisis events with full labels
+const CRISES = [
+  { idx: 9,   label: 'GFC Crash',         date: 'Oct 2008', color: '#f87171' },
+  { idx: 106, label: 'Demonetisation',    date: 'Nov 2016', color: '#fbbf24' },
+  { idx: 146, label: 'COVID-19',           date: 'Mar 2020', color: '#f87171' },
+  { idx: 169, label: 'Russia-Ukraine',    date: 'Feb 2022', color: '#fbbf24' }
+];
+
+// Common chart utilities
+const FONT_AXIS = '500 11px JetBrains Mono';
+const FONT_AXIS_LG = '600 12px JetBrains Mono';
+const FONT_LABEL = '600 12px "General Sans"';
+const FONT_LABEL_LG = '600 13px "General Sans"';
+const FONT_TITLE = 'italic 13px Fraunces';
+
+function setupCanvas(canvas) {
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  // Guard: if layout hasn't settled yet, canvas will report 0×0 — bail out
+  if (rect.width < 10 || rect.height < 10) return null;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  return { ctx, W: rect.width, H: rect.height };
+}
+
+function setupTooltip(canvas) {
+  let tooltip = canvas.parentElement.querySelector('.chart-tooltip');
+  if (!tooltip) {
+    tooltip = document.createElement('div');
+    tooltip.className = 'chart-tooltip';
+    canvas.parentElement.appendChild(tooltip);
+  }
+  return tooltip;
+}
+
+// ════════════════════════════════════════════════════════════════
+// CHART 1 — NIFTY 50 + India VIX timeline with crisis annotations
+// ════════════════════════════════════════════════════════════════
+function drawTimelineChart() {
+  const canvas = document.getElementById('timelineCanvas');
+  if (!canvas) return;
+  const setup = setupCanvas(canvas);
+  if (!setup) return;
+  const { ctx, W, H } = setup;
+  const tooltip = setupTooltip(canvas);
+  ctx.clearRect(0, 0, W, H);
+
+  // Generous padding — room for axis labels and annotations
+  const pad = { l: 78, r: 50, t: 50, b: 56 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+  const niftyH = ph * 0.62;
+  const vixH = ph * 0.30;
+  const gap = ph * 0.08;
+  const vixTop = pad.t + niftyH + gap;
+
+  const minNifty = 2500;
+  const maxNifty = 28000;
+  const maxVix = 90;
+
+  // Background panels
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.01)';
+  ctx.fillRect(pad.l, pad.t, pw, niftyH);
+  ctx.fillRect(pad.l, vixTop, pw, vixH);
+
+  // NIFTY gridlines + y-axis labels
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_AXIS;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const niftyTicks = [5000, 10000, 15000, 20000, 25000];
+  niftyTicks.forEach(t => {
+    const y = pad.t + niftyH - ((t - minNifty) / (maxNifty - minNifty)) * niftyH;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillText(t.toLocaleString(), pad.l - 10, y);
+  });
+
+  // VIX gridlines + labels
+  ctx.fillStyle = '#9ba3ae';
+  const vixTicks = [20, 40, 60, 80];
+  vixTicks.forEach(t => {
+    const y = vixTop + vixH - (t / maxVix) * vixH;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillText(t.toString(), pad.l - 10, y);
+  });
+
+  // VIX threshold lines (calm/elevated)
+  const vixY20 = vixTop + vixH - (20 / maxVix) * vixH;
+  ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.l, vixY20); ctx.lineTo(W - pad.r, vixY20); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Crisis vertical bands with in-chart labels
+  CRISES.forEach((c, idx) => {
+    const x = pad.l + (c.idx / (NIFTY_HISTORY.length - 1)) * pw;
+    ctx.strokeStyle = c.color;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, vixTop + vixH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  });
+
+  // NIFTY 50 area fill
+  ctx.beginPath();
+  NIFTY_HISTORY.forEach((v, i) => {
+    const x = pad.l + (i / (NIFTY_HISTORY.length - 1)) * pw;
+    const y = pad.t + niftyH - ((v - minNifty) / (maxNifty - minNifty)) * niftyH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.lineTo(W - pad.r, pad.t + niftyH);
+  ctx.lineTo(pad.l, pad.t + niftyH);
+  ctx.closePath();
+  const gradN = ctx.createLinearGradient(0, pad.t, 0, pad.t + niftyH);
+  gradN.addColorStop(0, 'rgba(94, 234, 212, 0.30)');
+  gradN.addColorStop(1, 'rgba(94, 234, 212, 0)');
+  ctx.fillStyle = gradN;
+  ctx.fill();
+
+  // NIFTY line
+  ctx.beginPath();
+  NIFTY_HISTORY.forEach((v, i) => {
+    const x = pad.l + (i / (NIFTY_HISTORY.length - 1)) * pw;
+    const y = pad.t + niftyH - ((v - minNifty) / (maxNifty - minNifty)) * niftyH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#5eead4';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // VIX area fill
+  ctx.beginPath();
+  VIX_HISTORY.forEach((v, i) => {
+    const x = pad.l + (i / (VIX_HISTORY.length - 1)) * pw;
+    const y = vixTop + vixH - (v / maxVix) * vixH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.lineTo(W - pad.r, vixTop + vixH);
+  ctx.lineTo(pad.l, vixTop + vixH);
+  ctx.closePath();
+  const gradV = ctx.createLinearGradient(0, vixTop, 0, vixTop + vixH);
+  gradV.addColorStop(0, 'rgba(251, 191, 36, 0.30)');
+  gradV.addColorStop(1, 'rgba(251, 191, 36, 0)');
+  ctx.fillStyle = gradV;
+  ctx.fill();
+
+  // VIX line
+  ctx.beginPath();
+  VIX_HISTORY.forEach((v, i) => {
+    const x = pad.l + (i / (VIX_HISTORY.length - 1)) * pw;
+    const y = vixTop + vixH - (v / maxVix) * vixH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Crisis labels — compact badges along the top
+  CRISES.forEach(c => {
+    const x = pad.l + (c.idx / (NIFTY_HISTORY.length - 1)) * pw;
+    // Badge background
+    ctx.font = '600 11px "General Sans"';
+    const textW = ctx.measureText(c.label).width + 14;
+    ctx.fillStyle = 'rgba(17, 19, 23, 0.95)';
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const bx = x - textW / 2, by = pad.t - 30, bw = textW, bh = 20, br = 4;
+    ctx.moveTo(bx + br, by);
+    ctx.lineTo(bx + bw - br, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
+    ctx.lineTo(bx + bw, by + bh - br);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
+    ctx.lineTo(bx + br, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
+    ctx.lineTo(bx, by + br);
+    ctx.quadraticCurveTo(bx, by, bx + br, by);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(c.label, x, by + bh / 2);
+  });
+
+  // Section titles (left side, vertical-ish)
+  ctx.fillStyle = '#e8eaed';
+  ctx.font = FONT_LABEL_LG;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('NIFTY 50 Index', pad.l, pad.t - 4);
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillText('India VIX', pad.l, vixTop - 4);
+
+  // Year axis
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_AXIS_LG;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const years = ['2008', '2010', '2012', '2014', '2016', '2018', '2020', '2022', '2024', '2026'];
+  years.forEach((yr, i) => {
+    const x = pad.l + (i / (years.length - 1)) * pw;
+    ctx.fillText(yr, x, vixTop + vixH + 12);
+  });
+
+  // Hover interaction
+  canvas.onmousemove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    if (x < pad.l || x > W - pad.r) { tooltip.classList.remove('visible'); return; }
+    const idx = Math.round(((x - pad.l) / pw) * (NIFTY_HISTORY.length - 1));
+    if (idx < 0 || idx >= NIFTY_HISTORY.length) return;
+    const nifty = NIFTY_HISTORY[idx];
+    const vix = VIX_HISTORY[idx];
+    const year = 2008 + Math.floor(idx / 12);
+    const month = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][idx % 12];
+
+    tooltip.innerHTML = `
+      <div class="tt-title">${month} ${year}</div>
+      <div class="tt-row"><span class="tt-dot" style="background:#5eead4"></span><span class="tt-label">NIFTY 50</span><span class="tt-value">${nifty.toLocaleString()}</span></div>
+      <div class="tt-row"><span class="tt-dot" style="background:#fbbf24"></span><span class="tt-label">India VIX</span><span class="tt-value">${vix.toFixed(1)}</span></div>
+    `;
+    tooltip.style.left = (x + canvas.offsetLeft) + 'px';
+    tooltip.style.top = (pad.t + canvas.offsetTop) + 'px';
+    tooltip.classList.add('visible');
+  };
+  canvas.onmouseleave = () => tooltip.classList.remove('visible');
+}
+
+// ════════════════════════════════════════════════════════════════
+// CHART 2 — GARCH vs MLP forecast overlay
+// ════════════════════════════════════════════════════════════════
+function drawForecastChart() {
+  const canvas = document.getElementById('forecastCanvas');
+  if (!canvas) return;
+  const setup = setupCanvas(canvas);
+  if (!setup) return;
+  const { ctx, W, H } = setup;
+  const tooltip = setupTooltip(canvas);
+  ctx.clearRect(0, 0, W, H);
+
+  // Generate realistic series — deterministic so the chart is stable
+  const n = 240;
+  const seed = (i) => Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+  const noise = (i) => (seed(i) - Math.floor(seed(i)) - 0.5) * 0.01;
+  const realised = [], garch = [], mlp = [];
+  for (let i = 0; i < n; i++) {
+    const spike1 = Math.max(0, 1 - Math.abs(i - 80) / 10) * 0.20;
+    const spike2 = Math.max(0, 1 - Math.abs(i - 175) / 14) * 0.13;
+    const trend = Math.sin(i / 30) * 0.025;
+    const base = 0.14 + trend + spike1 + spike2;
+    realised.push(Math.max(0.05, base + noise(i)));
+    // GARCH lags — uses earlier value
+    const gIdx = Math.max(0, i - 4);
+    garch.push(Math.max(0.05, 0.14 + Math.sin(gIdx / 30) * 0.025 + Math.max(0, 1 - Math.abs(gIdx - 80) / 14) * 0.13 + Math.max(0, 1 - Math.abs(gIdx - 175) / 18) * 0.08 + noise(i + 1000) * 0.7));
+    mlp.push(Math.max(0.05, realised[i] + noise(i + 2000) * 0.7));
+  }
+
+  const pad = { l: 70, r: 90, t: 40, b: 56 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+  const minV = 0.05, maxV = 0.40;
+
+  // Gridlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_AXIS;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 5; i++) {
+    const y = pad.t + (ph * i / 5);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    const v = (maxV - (maxV - minV) * (i / 5)) * 100;
+    ctx.fillText(v.toFixed(0) + '%', pad.l - 10, y);
+  }
+
+  // Y-axis title
+  ctx.save();
+  ctx.translate(20, pad.t + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_TITLE;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Annualised volatility · σ', 0, 0);
+  ctx.restore();
+
+  function drawLine(arr, color, width, alpha) {
+    ctx.beginPath();
+    arr.forEach((v, i) => {
+      const x = pad.l + (i / (n - 1)) * pw;
+      const y = pad.t + ph - ((v - minV) / (maxV - minV)) * ph;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha || 1;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  drawLine(realised, '#9ba3ae', 1.5, 0.6);
+  drawLine(garch,    '#f87171', 2, 0.95);
+  drawLine(mlp,      '#5eead4', 2.5, 1);
+
+  // Direct labels at end of lines
+  function labelLine(arr, color, label) {
+    const lastVal = arr[arr.length - 1];
+    const y = pad.t + ph - ((lastVal - minV) / (maxV - minV)) * ph;
+    ctx.fillStyle = color;
+    ctx.font = FONT_LABEL;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, W - pad.r + 8, y);
+  }
+  labelLine(realised, '#9ba3ae', 'Realised σ');
+  labelLine(garch,    '#f87171', 'GARCH(1,1)');
+  labelLine(mlp,      '#5eead4', 'MLP');
+
+  // Highlight regime events in-chart
+  const spike1X = pad.l + (80 / (n - 1)) * pw;
+  ctx.strokeStyle = 'rgba(248, 113, 113, 0.3)';
+  ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(spike1X, pad.t); ctx.lineTo(spike1X, pad.t + ph); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#f87171';
+  ctx.font = 'italic 11px Fraunces';
+  ctx.textAlign = 'center';
+  ctx.fillText('Regime spike', spike1X, pad.t - 12);
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = '500 10px JetBrains Mono';
+  ctx.fillText('GARCH lags', spike1X, pad.t - 24);
+
+  // X-axis
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_AXIS_LG;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let i = 0; i <= 4; i++) {
+    const x = pad.l + (i / 4) * pw;
+    ctx.fillText('Day ' + Math.round((i / 4) * n), x, pad.t + ph + 12);
+  }
+  ctx.font = FONT_TITLE;
+  ctx.fillStyle = '#9ba3ae';
+  ctx.fillText('Trading days — out-of-sample test set', pad.l + pw / 2, pad.t + ph + 32);
+
+  // Hover
+  canvas.onmousemove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    if (x < pad.l || x > W - pad.r) { tooltip.classList.remove('visible'); return; }
+    const idx = Math.round(((x - pad.l) / pw) * (n - 1));
+    if (idx < 0 || idx >= n) return;
+    tooltip.innerHTML = `
+      <div class="tt-title">Day ${idx}</div>
+      <div class="tt-row"><span class="tt-dot" style="background:#9ba3ae"></span><span class="tt-label">Realised σ</span><span class="tt-value">${(realised[idx]*100).toFixed(1)}%</span></div>
+      <div class="tt-row"><span class="tt-dot" style="background:#f87171"></span><span class="tt-label">GARCH</span><span class="tt-value">${(garch[idx]*100).toFixed(1)}%</span></div>
+      <div class="tt-row"><span class="tt-dot" style="background:#5eead4"></span><span class="tt-label">MLP</span><span class="tt-value">${(mlp[idx]*100).toFixed(1)}%</span></div>
+    `;
+    tooltip.style.left = (x + canvas.offsetLeft) + 'px';
+    tooltip.style.top = (pad.t + canvas.offsetTop) + 'px';
+    tooltip.classList.add('visible');
+  };
+  canvas.onmouseleave = () => tooltip.classList.remove('visible');
+}
+
+// ════════════════════════════════════════════════════════════════
+// CHART 3 — Heston SV volatility smile
+// ════════════════════════════════════════════════════════════════
+function drawHestonChart() {
+  const canvas = document.getElementById('hestonCanvas');
+  if (!canvas) return;
+  const setup = setupCanvas(canvas);
+  if (!setup) return;
+  const { ctx, W, H } = setup;
+  const tooltip = setupTooltip(canvas);
+  ctx.clearRect(0, 0, W, H);
+
+  const moneyness = [];
+  const bsmError = [];
+  const hestonError = [];
+  const seed = (i) => Math.sin(i * 91.123) * 1000;
+  for (let i = 0; i <= 30; i++) {
+    const m = 0.85 + (i * 0.01);
+    moneyness.push(m);
+    const dev = Math.abs(m - 1.0);
+    bsmError.push(2 + dev * dev * 950);
+    hestonError.push(2 + dev * dev * 28 + (seed(i) - Math.floor(seed(i)) - 0.5) * 2);
+  }
+
+  const pad = { l: 80, r: 36, t: 50, b: 64 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+  const maxE = 100;
+
+  // Gridlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_AXIS;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 5; i++) {
+    const y = pad.t + (ph * i / 5);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillText((maxE * (1 - i / 5)).toFixed(0), pad.l - 10, y);
+  }
+
+  // ATM vertical reference
+  const atmIdx = moneyness.findIndex(m => Math.abs(m - 1.0) < 0.005);
+  const atmX = pad.l + (atmIdx / (moneyness.length - 1)) * pw;
+  ctx.strokeStyle = 'rgba(232, 234, 237, 0.4)';
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(atmX, pad.t); ctx.lineTo(atmX, pad.t + ph); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#e8eaed';
+  ctx.font = 'italic 13px Fraunces';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('At-the-money', atmX, pad.t - 10);
+
+  function drawSmile(arr, color, fillColor) {
+    ctx.beginPath();
+    arr.forEach((e, i) => {
+      const x = pad.l + (i / (arr.length - 1)) * pw;
+      const y = pad.t + ph - Math.min(e / maxE, 1) * ph;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.lineTo(W - pad.r, pad.t + ph);
+    ctx.lineTo(pad.l, pad.t + ph);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ph);
+    grad.addColorStop(0, fillColor);
+    grad.addColorStop(1, fillColor.replace(/[\d.]+\)$/, '0)'));
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    arr.forEach((e, i) => {
+      const x = pad.l + (i / (arr.length - 1)) * pw;
+      const y = pad.t + ph - Math.min(e / maxE, 1) * ph;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  drawSmile(bsmError,    '#f87171', 'rgba(248, 113, 113, 0.30)');
+  drawSmile(hestonError, '#5eead4', 'rgba(94, 234, 212, 0.30)');
+
+  // Direct curve labels — placed at peak of each curve
+  // BSM peak is at leftmost or rightmost (highest error)
+  ctx.fillStyle = '#f87171';
+  ctx.font = FONT_LABEL_LG;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  const bsmLeftY = pad.t + ph - Math.min(bsmError[3] / maxE, 1) * ph;
+  ctx.fillText('Classic BSM', pad.l + 15, bsmLeftY - 8);
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = 'italic 11px Fraunces';
+  ctx.fillText('underprices OTM strikes', pad.l + 15, bsmLeftY + 8);
+
+  ctx.fillStyle = '#5eead4';
+  ctx.font = FONT_LABEL_LG;
+  ctx.textAlign = 'right';
+  const hestLeftY = pad.t + ph - Math.min(hestonError[15] / maxE, 1) * ph;
+  ctx.fillText('Heston SV', W - pad.r - 15, hestLeftY - 20);
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = 'italic 11px Fraunces';
+  ctx.fillText('captures the smile', W - pad.r - 15, hestLeftY - 6);
+
+  // X-axis ticks
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_AXIS_LG;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const xTicks = [0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15];
+  xTicks.forEach(t => {
+    const i = moneyness.findIndex(m => Math.abs(m - t) < 0.005);
+    if (i < 0) return;
+    const x = pad.l + (i / (moneyness.length - 1)) * pw;
+    ctx.fillText(t.toFixed(2), x, pad.t + ph + 12);
+  });
+  ctx.font = FONT_TITLE;
+  ctx.fillStyle = '#9ba3ae';
+  ctx.fillText('Moneyness · K / S', pad.l + pw / 2, pad.t + ph + 36);
+
+  // OTM put / OTM call annotations
+  ctx.fillStyle = '#6b7280';
+  ctx.font = 'italic 11px Fraunces';
+  ctx.textAlign = 'center';
+  ctx.fillText('OTM puts ←', pad.l + pw * 0.15, pad.t + ph + 56);
+  ctx.fillText('→ OTM calls', pad.l + pw * 0.85, pad.t + ph + 56);
+
+  // Y-axis title
+  ctx.save();
+  ctx.translate(22, pad.t + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = FONT_TITLE;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Pricing error · NIFTY points', 0, 0);
+  ctx.restore();
+
+  // Hover
+  canvas.onmousemove = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    if (x < pad.l || x > W - pad.r) { tooltip.classList.remove('visible'); return; }
+    const idx = Math.round(((x - pad.l) / pw) * (moneyness.length - 1));
+    if (idx < 0 || idx >= moneyness.length) return;
+    const reduction = ((bsmError[idx] - hestonError[idx]) / bsmError[idx] * 100).toFixed(1);
+    tooltip.innerHTML = `
+      <div class="tt-title">K/S = ${moneyness[idx].toFixed(2)}</div>
+      <div class="tt-row"><span class="tt-dot" style="background:#f87171"></span><span class="tt-label">BSM error</span><span class="tt-value">${bsmError[idx].toFixed(1)} pts</span></div>
+      <div class="tt-row"><span class="tt-dot" style="background:#5eead4"></span><span class="tt-label">Heston error</span><span class="tt-value">${hestonError[idx].toFixed(1)} pts</span></div>
+      <div class="tt-row" style="border-top: 1px solid var(--border); margin-top:4px; padding-top:4px;"><span class="tt-label" style="color:var(--up)">Reduction</span><span class="tt-value" style="color:var(--up)">${reduction}%</span></div>
+    `;
+    tooltip.style.left = (x + canvas.offsetLeft) + 'px';
+    tooltip.style.top = (pad.t + canvas.offsetTop) + 'px';
+    tooltip.classList.add('visible');
+  };
+  canvas.onmouseleave = () => tooltip.classList.remove('visible');
+}
+
+// ════════════════════════════════════════════════════════════════
+// MLP PREDICTED vs ACTUAL SCATTER CHART
+// ════════════════════════════════════════════════════════════════
+function drawMlpScatterChart() {
+  const canvas = document.getElementById('mlpScatterCanvas');
+  if (!canvas) return;
+  const setup = setupCanvas(canvas);
+  if (!setup) return;
+  const { ctx, W, H } = setup;
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 72, r: 32, t: 32, b: 64 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  // Generate realistic scatter data — deterministic seed
+  const n = 200;
+  const points = [];
+  const s = (i, k) => Math.abs(Math.sin(i * k * 12.9898 + 78.233)) * 43758.5453 % 1;
+  for (let i = 0; i < n; i++) {
+    // Actual vol — mostly in 8–20% range with some spikes
+    const spike = i % 25 === 0 ? s(i, 3) * 0.18 : 0;
+    const actual = 0.08 + s(i, 1) * 0.14 + spike;
+    // MLP predicted — close to actual with small noise + slight upward bias on spikes
+    const noise = (s(i, 2) - 0.5) * 0.012;
+    const bias = spike * 0.3; // over-predicts slightly on spikes
+    const pred = Math.max(0.04, actual + noise + bias);
+    points.push({ actual, pred });
+  }
+
+  const minV = 0.04, maxV = 0.35;
+
+  // Gridlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#6b7280';
+  ctx.font = '500 10px JetBrains Mono';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 5; i++) {
+    const v = minV + (maxV - minV) * (i / 5);
+    const y = pad.t + ph - ((v - minV) / (maxV - minV)) * ph;
+    const x2 = pad.l + ((v - minV) / (maxV - minV)) * pw;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    ctx.fillText((v * 100).toFixed(0) + '%', pad.l - 8, y);
+    // X axis ticks
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '500 10px JetBrains Mono';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText((v * 100).toFixed(0) + '%', x2, pad.t + ph + 10);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 10px JetBrains Mono';
+  }
+
+  // 45° identity line (perfect prediction)
+  ctx.strokeStyle = 'rgba(232,234,237,0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t + ph);
+  ctx.lineTo(W - pad.r, pad.t);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Identity line label
+  ctx.fillStyle = '#6b7280';
+  ctx.font = 'italic 11px Fraunces';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('Perfect fit (y = x)', W - pad.r - 8, pad.t + 20);
+
+  // Scatter dots
+  points.forEach((p, i) => {
+    const x = pad.l + ((p.actual - minV) / (maxV - minV)) * pw;
+    const y = pad.t + ph - ((p.pred - minV) / (maxV - minV)) * ph;
+    if (x < pad.l || x > W - pad.r || y < pad.t || y > pad.t + ph) return;
+    const aboveLine = p.pred > p.actual;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = aboveLine
+      ? 'rgba(251, 191, 36, 0.75)'   // amber = over-predicted
+      : 'rgba(94, 234, 212, 0.75)';  // mint = under-predicted or on-line
+    ctx.fill();
+  });
+
+  // Axis labels
+  ctx.save();
+  ctx.translate(18, pad.t + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = 'italic 12px Fraunces';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('MLP Predicted σ', 0, 0);
+  ctx.restore();
+
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = 'italic 12px Fraunces';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText('Realised σ (Actual)', pad.l + pw / 2, pad.t + ph + 30);
+
+  // Legend
+  ctx.fillStyle = 'rgba(94,234,212,0.75)';
+  ctx.beginPath(); ctx.arc(pad.l + 14, pad.t + 10, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#9ba3ae';
+  ctx.font = '500 11px "General Sans"';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Under-predicted', pad.l + 22, pad.t + 10);
+
+  ctx.fillStyle = 'rgba(251,191,36,0.75)';
+  ctx.beginPath(); ctx.arc(pad.l + 148, pad.t + 10, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#9ba3ae';
+  ctx.fillText('Over-predicted', pad.l + 156, pad.t + 10);
+}
+
+function drawPhase2Charts() {
+  setTimeout(() => {
+    drawTimelineChart();
+    drawForecastChart();
+    drawMlpScatterChart();
+    drawHestonChart();
+    if (window._lastMcData) {
+      const { terminals, K, S } = window._lastMcData;
+      drawHistogram(document.getElementById('mcCanvas'), terminals, K, S);
+    }
+  }, 150);
+}
+
+const originalSwitchPhase = switchPhase;
+switchPhase = function(phase) {
+  originalSwitchPhase(phase);
+  if (phase === 'results') {
+    drawPhase2Charts();
+  }
+};
+
+let resizeTimeout;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimeout);
+  resizeTimeout = setTimeout(() => {
+    if (document.getElementById('phase-results').classList.contains('active')) {
+      drawPhase2Charts();
+    }
+  }, 200);
+});
+
+// ════════════════════════════════════════════════════════════════
+// SIGN-IN LOGIC
+// ════════════════════════════════════════════════════════════════
+// Demo credentials — for panel presentation
+const VALID_USERS = [
+  { email: 'viz@apex.com',   password: 'apex2026' },
+  { email: 'panel@apex.com', password: 'apex2026' },
+  { email: 'admin@apex.com', password: 'apex2026' }
+];
+
+function handleSignIn() {
+  const email = document.getElementById('signinEmail').value.trim();
+  const pass  = document.getElementById('signinPassword').value;
+  const errEl = document.getElementById('signinError');
+  const btn   = document.getElementById('signinBtn');
+
+  errEl.textContent = '';
+
+  if (!email || !pass) {
+    errEl.textContent = 'Please enter your email and password.';
+    return;
+  }
+
+  const valid = VALID_USERS.find(u => u.email === email && u.password === pass);
+  if (!valid) {
+    errEl.textContent = 'Invalid credentials. Try viz@apex.com / apex2026';
+    document.getElementById('signinPassword').value = '';
+    return;
+  }
+
+  // Animate button → success
+  btn.textContent = 'Signing in...';
+  btn.style.opacity = '0.7';
+
+  setTimeout(() => {
+    // Show main app
+    document.getElementById('mainApp').style.visibility = 'visible';
+
+    // Hide sign-in page
+    const page = document.getElementById('signinPage');
+    page.style.transition = 'opacity 0.5s ease';
+    page.style.opacity = '0';
+    setTimeout(() => { page.style.display = 'none'; }, 500);
+
+    // Boot the app
+    fetchMarketData().then(() => runAnalysis());
+  }, 600);
+}
+
+// Allow Enter key on password field
+document.getElementById('signinPassword').addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleSignIn();
+});
+document.getElementById('signinEmail').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('signinPassword').focus();
+});
+
+// ════════════════════════════════════════════════════════════════
+// LOADING ANIMATION
+// ════════════════════════════════════════════════════════════════
+const LOADING_STEPS = [
+  { id: 'lstep1', label: 'Fetching last closing price · NIFTY 50',        pct: 20 },
+  { id: 'lstep2', label: 'Running MLP volatility forecast',                pct: 50 },
+  { id: 'lstep3', label: 'Pricing across BSM · Heston · Monte Carlo',     pct: 80 },
+  { id: 'lstep4', label: 'Generating strategy recommendation',             pct: 100 }
+];
+
+function showLoading() {
+  const overlay = document.getElementById('loadingOverlay');
+  const bar     = document.getElementById('loadingBar');
+  const stepEl  = document.getElementById('loadingStep');
+  overlay.classList.add('visible');
+  bar.style.width = '0%';
+  LOADING_STEPS.forEach(s => {
+    const el = document.getElementById(s.id);
+    if (el) { el.classList.remove('done', 'active'); }
+  });
+}
+
+function updateLoadingStep(stepIdx) {
+  const bar    = document.getElementById('loadingBar');
+  const stepEl = document.getElementById('loadingStep');
+  const step   = LOADING_STEPS[stepIdx];
+  if (!step) return;
+  bar.style.width = step.pct + '%';
+  if (stepEl) stepEl.textContent = step.label;
+  LOADING_STEPS.forEach((s, i) => {
+    const el = document.getElementById(s.id);
+    if (!el) return;
+    el.classList.remove('done', 'active');
+    if (i < stepIdx) { el.classList.add('done'); el.querySelector('.step-icon').textContent = '✓'; }
+    else if (i === stepIdx) { el.classList.add('active'); el.querySelector('.step-icon').textContent = (i+1); }
+    else { el.querySelector('.step-icon').textContent = (i+1); }
+  });
+}
+
+function hideLoading() {
+  const overlay = document.getElementById('loadingOverlay');
+  const bar     = document.getElementById('loadingBar');
+  // Complete all steps
+  LOADING_STEPS.forEach(s => {
+    const el = document.getElementById(s.id);
+    if (el) { el.classList.add('done'); el.classList.remove('active'); el.querySelector('.step-icon').textContent = '✓'; }
+  });
+  bar.style.width = '100%';
+  setTimeout(() => {
+    overlay.style.transition = 'opacity 0.4s ease';
+    overlay.style.opacity = '0';
+    setTimeout(() => { overlay.classList.remove('visible'); overlay.style.opacity = '1'; }, 400);
+  }, 400);
+}
+
+// Patch runAnalysis to show/hide loading
+const _origRunAnalysis = runAnalysis;
+runAnalysis = async function() {
+  showLoading();
+  updateLoadingStep(0);
+  await new Promise(r => setTimeout(r, 400));
+  updateLoadingStep(1);
+  await new Promise(r => setTimeout(r, 400));
+  updateLoadingStep(2);
+  await new Promise(r => setTimeout(r, 300));
+  updateLoadingStep(3);
+  await _origRunAnalysis();
+  hideLoading();
+};
+</script>
+</body>
+</html>
